@@ -94,7 +94,7 @@ The deployment involved resolving several common conflicts between front-end bui
 | :--- | :--- | :--- |
 | **Blank Screen / 404** | Missing `build` step or incorrect `serve` path. | Implemented a multi-stage **`Dockerfile`** to run `pnpm run build` and configured the final stage to serve the **`./build`** directory. |
 | **Missing CSS/Colors** | Incorrect asset pathing (`/assets/...`) in the built HTML. | Added **`homepage: "./"`** in `package.json` (or configured `base: ''` in `vite.config.js`) and performed full cache-busting and redeployment. |
-| **`API_KEY` Error on Startup**| The front-end build tool (Vite) was unable to read `process.env.API_KEY` during the build phase, resulting in an empty hardcoded key. | The API key check was refactored to use **Vite's environment variable system** (`import.meta.env.VITE_API_KEY`) and passed as a build argument in the Dockerfile to ensure the key is available during the build process. |
+| **`API_KEY` Error on Startup**| The front-end build tool (Vite) was unable to read `process.env.API_KEY` during the build phase, resulting in an empty hardcoded key. | The architecture was refactored to a **client-server model**: the frontend calls an Express backend at `/api/*`, and the API key is read **server-side only** via `process.env.GEMINI_API_KEY`. The key is never exposed to the client bundle. |
 
 ---
 
@@ -207,37 +207,57 @@ This flow details how the application is built, secured, and deployed on Google 
 | **4. Data Return** | Google Cloud Run (Frontend Service) | Relays the AI's Structured JSON Analysis back to the client. | 
 | **5. Display Results** | Browser (Client Application) | Displays the Analysis Results (Severity Assessment with color-coded indicators, Prioritized Action Items, Nearby Emergency Resources based on incident type) and manages follow-up chat. |
 
-### Run Locally
+### Getting Started (For New Developers)
 
-**Prerequisites:** Node.js, **pnpm**, and a local Gemini API Key.
+**Prerequisites:** [Node.js](https://nodejs.org/) (v20+) and a [Gemini API Key](https://aistudio.google.com/apikey).
 
-1.  **Install dependencies:**
-    ```bash
-    pnpm install
-    ```
-2.  **Build the docker image locally:**
-   
-    To successfully build the image locally
-    ```bash
-    # Build dockerfile with API key
-    docker build --build-arg VITE_API_KEY="YOUR_ACTUAL_GEMINI_API_KEY" -t rapidresponseai .
-    ```
-    
-3. **Run the docker locally:**
-   
-   To successfully run locally, you must pass your Gemini API Key as a build argument during the Docker build process:
-   ```bash
-   # Run the application in the Docker container for local testing
-   docker run -p 3001:3001 --rm rapidresponseai
-   ```
-    
-4.  **Test the docker container which is running the application:**
-   
-     Application should now be running. You can access it in with browser or via curl
-     ```bash
-    # Using curl in terminal
-    curl http://localhost:3001
-    ```
+#### 1. Clone & Install
+
+```bash
+git clone https://github.com/KiranH1007/rapidresponseai.git
+cd rapidresponseai
+npm install
+```
+
+#### 2. Set Up Environment Variables
+
+```bash
+# Copy the example env file
+cp .env.example .env
+
+# Open .env and paste your Gemini API key
+# (Get one free at https://aistudio.google.com/apikey)
+```
+
+Your `.env` file should look like:
+```
+GEMINI_API_KEY=AIzaSy...your_key_here
+```
+
+> ⚠️ **Security**: `.env` is git-ignored. NEVER commit it. The `.env.example` file shows what variables are needed without exposing real keys.
+
+#### 3. Run Locally (Development)
+
+```bash
+# Starts both the Vite frontend (port 5173) and Express backend (port 3000)
+npm run dev
+```
+
+Open **http://localhost:5173** in your browser.
+
+#### 4. Run with Docker (Production)
+
+```bash
+# Build the Docker image (no API key needed at build time)
+docker build -t rapidresponseai .
+
+# Run with your API key passed at runtime (NEVER baked into the image)
+docker run -p 3000:3000 -e GEMINI_API_KEY="your_key_here" --rm rapidresponseai
+```
+
+Open **http://localhost:3000** in your browser.
+
+> **Cloud Run**: On Google Cloud Run, use [Secret Manager](https://cloud.google.com/run/docs/configuring/secrets) to inject `GEMINI_API_KEY` as an environment variable. See the [Deployment Docs](./docs/TDD.md) for details.
      
 ---
 
