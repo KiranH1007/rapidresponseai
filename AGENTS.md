@@ -44,8 +44,8 @@
 ## 3. Git, Commit & PR Workflow
 
 1. **Branching Model:**
-   - Branch off `main` for all work. Never push directly to `main`.
-   - Format: `<type>/<issue-or-ticket>-<short-kebab-description>` or `<type>/<short-kebab-description>` (e.g., `feat/12-safety-escalation`, `fix/42-cors-origin`, `docs/architecture-sync`, `infra/ci-build-cache`).
+   - Branch off `main` for all work. **Agents must never push directly to `main`** (the `protect-main` branch ruleset blocks direct pushes and requires pull requests).
+   - Agents must always create a `feat/<slug>` or `fix/<slug>` branch off `main` (other allowed prefixes for non-feature/fix work: `docs/<slug>`, `infra/<slug>`, `test/<slug>`, `refactor/<slug>`, `chore/<slug>`; optional ticket prefix: `<type>/<issue-or-ticket>-<short-kebab-description>`).
 2. **Conventional Commits (Enforced):**
    - Format: `<type>(<scope>): <subject>` (or `<type>: <subject>`).
    - Required primary types: `feat:`, `fix:`, `docs:`, `infra:`, `test:` (also permitted: `refactor:`, `perf:`, `ci:`, `chore:`, `revert:`).
@@ -53,6 +53,7 @@
    - **Body:** Blank line after subject, wrap at **72 characters**, explain *what* changed and *why*.
    - **Footer:** Reference issues/PRs (e.g., `Refs: #12` or `Fixes #12`) and `BREAKING CHANGE:` when applicable.
 3. **Pull Request Workflow:**
+   - Always open a pull request targeting `main` using `gh pr create` instead of pushing directly to `main`.
    - Complete `.github/PULL_REQUEST_TEMPLATE.md` on every PR targeting `main`.
    - Ensure CI (`.github/workflows/ci.yml`) passes before requesting review.
    - Update `CHANGELOG.md` under `[Unreleased]` for user-visible or operational changes.

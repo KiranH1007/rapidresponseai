@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `CHANGELOG.md` (this file)
 
 ### Changed
+- Updated `AGENTS.md` with strict agent Git workflow rule requiring `feat/<slug>` or `fix/<slug>` branches and `gh pr create` (no direct pushes to `main`)
 - Updated `README.md`, `CONTRIBUTING.md`, and `.github/workflows/ci.yml` to align with Phase 1 governance and `pnpm` workflows
 - Error responses no longer leak raw error objects — FR-605
 - Image upload `accept` attribute restricted to `image/jpeg,image/png,image/webp`
