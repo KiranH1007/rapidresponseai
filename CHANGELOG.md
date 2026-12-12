@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Repository engineering and safety governance contract (`AGENTS.md`)
+- Reusable agent skills under `.agents/skills/` (`repo-doc-sync`, `release-manager`, `k8s-deploy-guard`)
+- Architecture overview (`docs/ARCHITECTURE.md`) and initial ADRs (`docs/ADRs/001–003`)
+- Phase 2 directory scaffolding (`backend/`, `frontend/`, and deferred empty placeholders in `infra/k8s/`)
+- Tag-triggered GitHub Release workflow (`.github/workflows/release.yml`)
 - Health check endpoint (`GET /api/health`) — FR-600
 - Helmet security headers on backend — PRD Section 15.2
 - CORS restricted to known origins (no more wildcard) — PRD Section 15.2
@@ -21,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `CHANGELOG.md` (this file)
 
 ### Changed
+- Updated `README.md`, `CONTRIBUTING.md`, and `.github/workflows/ci.yml` to align with Phase 1 governance and `pnpm` workflows
 - Error responses no longer leak raw error objects — FR-605
 - Image upload `accept` attribute restricted to `image/jpeg,image/png,image/webp`
 
@@ -28,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Installed and configured `helmet` for security headers
 - CORS no longer allows wildcard origins
 - API error responses sanitized (no stack traces or internal details)
+
+### Removed
+- `package-lock.json` (standardized on `pnpm-lock.yaml` to prevent conflicting lockfile installs)
+- `.cursorrules` (superseded by `AGENTS.md` and `.agents/skills/` for Antigravity)
+- `metadata.json` (unused legacy Google AI Studio manifest)
 
 ## [1.0.0] — 2026-05-30
 

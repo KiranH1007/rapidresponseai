@@ -327,9 +327,9 @@ This section tracks **ideas and experiments** that haven't been committed to the
 | TD-03 | `types.ts` in root instead of shared types package | Ambiguous ownership (client? server? shared?) | S | 🟡 Medium |
 | TD-04 | `geminiService.ts` creates a "fake" chat object mimicking SDK interface | Fragile abstraction, confusing for new developers | M | 🟡 Medium |
 | TD-05 | No ESLint/Prettier configuration | Inconsistent code style across contributors | S | 🟠 High |
-| TD-06 | `pnpm-lock.yaml` AND `package-lock.json` both exist | Conflicting lock files, non-deterministic installs | XS | 🟡 Medium |
+| TD-06 | `pnpm-lock.yaml` AND `package-lock.json` both exist | Conflicting lock files, non-deterministic installs | XS | ✅ Resolved (`package-lock.json` removed) |
 | TD-07 | `ProjectInfo.tsx` is a 200+ line component with hardcoded content | Should be extracted to markdown or CMS | S | 🟢 Low |
-| TD-08 | No `.env.example` file | New developers don't know what env vars are needed | XS | 🟠 High |
+| TD-08 | No `.env.example` file | New developers don't know what env vars are needed | XS | ✅ Resolved (`.env.example` added) |
 
 ### 4.2 Platform Evolution Candidates
 

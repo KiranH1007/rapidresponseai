@@ -34,3 +34,6 @@ jobs:
 
     - name: Build and Typecheck
       run: pnpm run build
+
+    - name: Run tests (when configured)
+      run: pnpm run --if-present test
