@@ -38,8 +38,8 @@ flowchart LR
     AIService -->|"Maps Grounding\n(Graceful Fallback)"| Maps["Nearby Emergency Facilities"]
 ```
 
-- **Detailed Architecture:** [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
-- **Product & Technical Specs:** [`docs/PRD.md`](./docs/PRD.md) · [`docs/TDD.md`](./docs/TDD.md) · [`docs/FUTURE_SCOPE.md`](./docs/FUTURE_SCOPE.md)
+- **Documentation Hub:** [`docs/README.md`](./docs/README.md)
+- **Product & Architecture:** [`docs/PRODUCT.md`](./docs/PRODUCT.md) · [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) · [`docs/ROADMAP.md`](./docs/ROADMAP.md)
 - **Architecture Decision Records:** [`docs/ADRs/`](./docs/ADRs/README.md)
 
 ---
@@ -49,14 +49,14 @@ flowchart LR
 ```text
 rapidresponseai/
 ├── AGENTS.md                 # Authoritative engineering, git, and AI-safety governance
-├── .agents/skills/           # Reusable agent skills (repo-doc-sync, release-manager, k8s-deploy-guard)
+├── .agents/skills/           # Reusable agent skills (repo-doc-sync, product-spec-hygiene, release-manager, k8s-deploy-guard)
 ├── .github/workflows/        # CI (ci.yml) and tag-based Release (release.yml) pipelines
 ├── docs/
-│   ├── ARCHITECTURE.md       # System architecture & Phase 2 safety pipeline
-│   ├── ADRs/                 # Architecture Decision Records (001–004)
-│   ├── PRD.md                # Product Requirements Document
-│   ├── TDD.md                # Technical Design Document
-│   └── FUTURE_SCOPE.md       # Evaluation framework & long-term roadmap
+│   ├── README.md             # Documentation index and ownership standards
+│   ├── PRODUCT.md            # Concise product spec, personas, capabilities & SLOs
+│   ├── ARCHITECTURE.md       # System architecture & safety pipeline
+│   ├── ROADMAP.md            # Delivery phases & AI safety evaluation gates
+│   └── ADRs/                 # Architecture Decision Records (001–004)
 ├── backend/                  # Phase 2 modular backend target (active runtime in server.mjs + server/)
 ├── frontend/                 # Phase 2 modular frontend target (active UI in root App.tsx, components/, src/)
 ├── infra/k8s/                # Deferred Kubernetes manifest placeholders (empty; unused in CI)
@@ -131,10 +131,12 @@ All human contributors and AI agents must follow [`AGENTS.md`](./AGENTS.md):
 
 ## 🗺️ Roadmap
 
-- **Phase 1 — Repository & Agent Governance (Complete):** `AGENTS.md`, `.agents/skills/`, `docs/ARCHITECTURE.md`, `docs/ADRs/`, CI/Release workflows, and Phase 2 directory scaffolding (`backend/`, `frontend/`, deferred `infra/k8s/`).
-- **Phase 2 — Core Hardening & Modularization:** Migrate active code into `backend/` and `frontend/`, implement deterministic emergency-services escalation engine, enforce strict request timeouts, and establish unit/integration/safety test suites.
-- **Phase 3 — Multimodal & Evaluation Hardening:** Voice transcript normalization, multi-image/media resilience, golden safety evaluation dataset, and latency observability.
-- **Phase 4 — Kubernetes & Multi-Provider Resilience:** Activate hardened `infra/k8s/` manifests (validated via `k8s-deploy-guard`), secondary AI provider failover, and production SLO alerting.
+See [`docs/ROADMAP.md`](./docs/ROADMAP.md) for exit criteria and AI safety evaluation gates:
+
+- **Phase 1 — Repository & Agent Governance (Complete):** `AGENTS.md`, `.agents/skills/`, `docs/ARCHITECTURE.md`, `docs/ADRs/`, CI/Release workflows, and Phase 2+ directory scaffolding (`backend/`, `frontend/`, deferred `infra/k8s/`).
+- **Phase 2 — Core Safety Hardening & Testing (Complete):** Deterministic emergency-services escalation and fallback (`server/triageRules.mjs`), bounded timeouts (`8s`/`5s`/`8s`), strict Zod AI validation, 2-tap triage UX, and 34 Vitest/Supertest/Testing Library tests.
+- **Phase 3 — Modularization & Safety Evals (Next):** Strangler-fig migration into `backend/` and `frontend/`, golden safety evaluation dataset, and stage-latency telemetry.
+- **Phase 4 — Multi-Provider Resilience & Kubernetes (Planned):** Secondary AI provider failover, hardened `infra/k8s/` activation (`k8s-deploy-guard`), and production SLO alerting.
 
 ---
 

@@ -9,13 +9,13 @@
 `rapidresponseai` is a multimodal emergency triage assistant (text, voice, images, and GPS coordinates) built with React, TypeScript, Vite, Tailwind CSS, Express, Zod, Pino, and Google Gemini.
 
 - **Current Active Runtime (v1.x):**
-  - Backend entry & modules: `server.mjs`, `server/` (`aiService.mjs`, `middleware.mjs`, `validation.mjs`)
+  - Backend entry & modules: `server.mjs`, `server/` (`app.mjs`, `triageRules.mjs`, `aiService.mjs`, `middleware.mjs`, `validation.mjs`)
   - Frontend entry & modules: `App.tsx`, `types.ts`, `index.html`, `src/`, `components/`, `services/`
   - Containerization: `Dockerfile` (multi-stage Node 20 Alpine + `pnpm`)
-- **Phase 2+ Target Modular Directories (Scaffolded in Phase 1):**
+- **Phase 3+ Target Modular Directories (Scaffolded in Phase 1):**
   - `backend/` — Modular TypeScript/Node backend service (migration target for `server.mjs` + `server/`)
   - `frontend/` — Modular React/Vite client application (migration target for root UI files)
-  - `infra/k8s/` — Kubernetes manifests (**currently empty/deferred**; do not wire into CI or require local cluster tooling until Phase 2+ activation)
+  - `infra/k8s/` — Kubernetes manifests (**currently empty/deferred**; do not wire into CI or require local cluster tooling until Phase 4 activation)
 - **Do not break the active build:** `pnpm run build` (`tsc && vite build`) and `node server.mjs` must remain operational during all incremental migrations.
 
 ---
@@ -38,6 +38,11 @@
 5. **Security Hygiene:**
    - Never hardcode secrets or commit `.env` files. API keys (`GEMINI_API_KEY`, etc.) must only be read server-side via environment variables or a secret manager.
    - Never expose raw stack traces, internal paths, or upstream SDK errors in HTTP responses.
+6. **File & Directory Naming Conventions (Mandatory):**
+   - Avoid casual abbreviations (`PM`, `tmp`, `misc`, `prompt`) in file or directory names.
+   - **Root & Top-Level Governance Docs:** `UPPER_SNAKE_CASE.md` (`README.md`, `PRODUCT.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `CHANGELOG.md`).
+   - **ADRs, Skills & Skill References:** `kebab-case` (`docs/ADRs/NNN-<kebab-slug>.md`, `.agents/skills/<skill-name>/SKILL.md`, `references/<kebab-name>.md`).
+   - **React Components:** `PascalCase.tsx` (`EmergencyForm.tsx`); **Services/Server Modules:** `camelCase.{ts,mjs}` (`triageRules.mjs`, `geminiService.ts`); **Tests:** `<TargetName>.test.{tsx,ts,mjs}`.
 
 ---
 
@@ -102,5 +107,6 @@ Because `rapidresponseai` operates in high-stress accident and emergency scenari
 
 Project skills live in `.agents/skills/`:
 - [`repo-doc-sync`](.agents/skills/repo-doc-sync/SKILL.md) — Synchronize docs, ADRs, and Google-style docstrings with code diffs.
+- [`product-spec-hygiene`](.agents/skills/product-spec-hygiene/SKILL.md) — Keep product specs, roadmaps, and RFC prompts lean and aligned with implemented code.
 - [`release-manager`](.agents/skills/release-manager/SKILL.md) — SemVer bump, `CHANGELOG.md` release prep, and annotated git tagging.
 - [`k8s-deploy-guard`](.agents/skills/k8s-deploy-guard/SKILL.md) — Hardened container & Kubernetes validation (deferred until `infra/k8s/` activation).

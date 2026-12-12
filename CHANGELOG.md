@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Lean documentation suite: `docs/README.md` (index & standards), `docs/PRODUCT.md` (product spec & SLOs), and `docs/ROADMAP.md` (phases & AI safety evaluation gates)
+- `.agents/skills/product-spec-hygiene/` skill and reusable feature/phase RFC template (`references/rfc-template.md`)
 - Phase 2 quick-select scenario tags, Demo GPS preset, and inline validation in `EmergencyForm`
 - "What NOT to Do" warnings, numbered stabilization steps, fallback banner, and 1-tap `tel:` call & location share triggers in `AnalysisDisplay`
 - Deterministic safety fallback engine, critical-severity escalation guard, and bounded timeouts (`8s` AI, `5s` Maps grounding, `8s` chat) in `server/triageRules.mjs`
@@ -33,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `CHANGELOG.md` (this file)
 
 ### Changed
+- Synchronized `README.md`, `docs/ARCHITECTURE.md`, `AGENTS.md`, and `.agents/skills/repo-doc-sync/SKILL.md` with the streamlined `docs/` structure and Phase 2 shipped status
 - Updated `AGENTS.md` with strict agent Git workflow rule requiring `feat/<slug>` or `fix/<slug>` branches and `gh pr create` (no direct pushes to `main`)
 - Updated `README.md`, `CONTRIBUTING.md`, and `.github/workflows/ci.yml` to align with Phase 1 governance and `pnpm` workflows
 - Error responses no longer leak raw error objects — FR-605
@@ -44,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - API error responses sanitized (no stack traces or internal details)
 
 ### Removed
+- Stale v0.1 spec dumps (`docs/PRD.md`, `docs/TDD.md`, `docs/FUTURE_SCOPE.md`) replaced by lean living docs (`docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`)
 - `package-lock.json` (standardized on `pnpm-lock.yaml` to prevent conflicting lockfile installs)
 - `.cursorrules` (superseded by `AGENTS.md` and `.agents/skills/` for Antigravity)
 - `metadata.json` (unused legacy Google AI Studio manifest)

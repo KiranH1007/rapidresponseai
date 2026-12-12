@@ -1,6 +1,6 @@
 # Architecture Overview — Rapid Response AI
 
-> **Related Documents:** [PRD](./PRD.md) · [TDD](./TDD.md) · [Future Scope](./FUTURE_SCOPE.md) · [ADRs](./ADRs/README.md) · [Engineering Governance](../AGENTS.md)
+> **Related Documents:** [Docs Hub](./README.md) · [Product Spec](./PRODUCT.md) · [Roadmap](./ROADMAP.md) · [ADRs](./ADRs/README.md) · [Engineering Governance](../AGENTS.md)
 
 ---
 
@@ -45,15 +45,15 @@ flowchart LR
 
 ---
 
-## 3. Target Modular Layout (Phase 2+)
+## 3. Target Modular Layout (Phase 3+)
 
-During Phase 1, the target modular directories are scaffolded alongside the active root runtime so existing builds (`pnpm run build`) and deployments remain unbroken:
+During Phases 1–2, the target modular directories remain scaffolded alongside the active root runtime so existing builds (`pnpm run build`) and deployments stay unbroken:
 
 | Directory | Purpose | Current Status |
 |---|---|---|
-| `backend/` | Modular TypeScript Express backend, safety escalation engine, AI/Geo provider adapters, and unit/integration tests | Scaffolded (`server.mjs` + `server/` active) |
-| `frontend/` | Modular React/Vite UI, voice/image capture, deterministic emergency CTA banners, and component tests | Scaffolded (root React files active) |
-| `infra/k8s/` | Hardened Kubernetes manifests (`Deployment`, `Service`, `HPA`, `PDB`, `ConfigMap`) | **Empty placeholders — deferred until Phase 2+** |
+| `backend/` | Modular TypeScript Express backend, safety escalation engine, AI/Geo provider adapters, and unit/integration tests | Scaffolded (`server.mjs` + `server/` active; Phase 3 target) |
+| `frontend/` | Modular React/Vite UI, voice/image capture, deterministic emergency CTA banners, and component tests | Scaffolded (root React files active; Phase 3 target) |
+| `infra/k8s/` | Hardened Kubernetes manifests (`Deployment`, `Service`, `HPA`, `PDB`, `ConfigMap`) | **Empty placeholders — deferred until Phase 4** |
 | `docs/ADRs/` | Architecture Decision Records | Active |
 | `.agents/skills/` | Reusable AI agent governance skills (`repo-doc-sync`, `release-manager`, `k8s-deploy-guard`) | Active |
 
