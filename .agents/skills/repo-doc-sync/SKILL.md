@@ -1,6 +1,6 @@
 ---
 name: repo-doc-sync
-description: Synchronize README.md, docs/ARCHITECTURE.md, docs/ADRs/, CHANGELOG.md, and Google-style docstrings whenever features, APIs, safety rules, or infrastructure change.
+description: Synchronize README.md, docs/PRODUCT.md, docs/ARCHITECTURE.md, docs/ROADMAP.md, docs/ADRs/, CHANGELOG.md, and Google-style docstrings whenever features, APIs, safety rules, or infrastructure change.
 ---
 
 # Repository Documentation & Google-Style Commenting
@@ -16,8 +16,9 @@ Ensure documentation, ADRs, and inline rationale evolve atomically with code cha
 2. **Enforce Google-Style Docstrings & Why-Focused Comments:**
    - Every public module, class, interface, and function must include Google-style docstrings (`Args:`, `Returns:`, `Raises:` or equivalent JSDoc `@param`, `@returns`, `@throws` blocks).
    - Inline comments must explain *why* (safety thresholds, latency budgets, medical/legal boundary guards, fallback behavior), never *what* the syntax obviously does.
-3. **Update Core Docs:**
+3. **Update Core Docs (Zero Code-Dump Rule — Link to Source Files):**
    - Update `README.md` (Setup, Env Vars, Quickstart, Roadmap) if user-facing behavior, scripts, or setup steps changed.
+   - Update `docs/PRODUCT.md` and `docs/ROADMAP.md` if shipped capabilities, SLOs, or phase status changed (respecting `product-spec-hygiene` line caps).
    - Update `docs/ARCHITECTURE.md` if system boundaries, request flows, or safety pipelines changed.
    - Record major architectural or safety decisions in `docs/ADRs/NNN-<slug>.md` using the standard `Context`, `Decision`, `Consequences` structure and link it in `docs/ADRs/README.md`.
    - Add an entry under `[Unreleased]` in `CHANGELOG.md`.

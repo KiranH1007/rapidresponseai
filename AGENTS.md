@@ -102,5 +102,6 @@ Because `rapidresponseai` operates in high-stress accident and emergency scenari
 
 Project skills live in `.agents/skills/`:
 - [`repo-doc-sync`](.agents/skills/repo-doc-sync/SKILL.md) — Synchronize docs, ADRs, and Google-style docstrings with code diffs.
+- [`product-spec-hygiene`](.agents/skills/product-spec-hygiene/SKILL.md) — Keep product specs, roadmaps, and RFC prompts lean and aligned with implemented code.
 - [`release-manager`](.agents/skills/release-manager/SKILL.md) — SemVer bump, `CHANGELOG.md` release prep, and annotated git tagging.
 - [`k8s-deploy-guard`](.agents/skills/k8s-deploy-guard/SKILL.md) — Hardened container & Kubernetes validation (deferred until `infra/k8s/` activation).

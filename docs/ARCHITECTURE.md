@@ -1,6 +1,6 @@
 # Architecture Overview — Rapid Response AI
 
-> **Related Documents:** [PRD](./PRD.md) · [TDD](./TDD.md) · [Future Scope](./FUTURE_SCOPE.md) · [ADRs](./ADRs/README.md) · [Engineering Governance](../AGENTS.md)
+> **Related Documents:** [Docs Hub](./README.md) · [Product Spec](./PRODUCT.md) · [Roadmap](./ROADMAP.md) · [ADRs](./ADRs/README.md) · [Engineering Governance](../AGENTS.md)
 
 ---
 
