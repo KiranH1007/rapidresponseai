@@ -1,6 +1,6 @@
 # ADR-002: Deterministic Emergency Escalation & Structured Output Enforcement
 
-- **Status:** Accepted
+- **Status:** Accepted (implemented in [ADR-004](./004-phase2-triage-safety-and-vitest.md))
 - **Date:** 2026-12-12
 - **Owners:** `@KiranH1007`
 

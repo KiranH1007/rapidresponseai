@@ -9,13 +9,13 @@
 `rapidresponseai` is a multimodal emergency triage assistant (text, voice, images, and GPS coordinates) built with React, TypeScript, Vite, Tailwind CSS, Express, Zod, Pino, and Google Gemini.
 
 - **Current Active Runtime (v1.x):**
-  - Backend entry & modules: `server.mjs`, `server/` (`aiService.mjs`, `middleware.mjs`, `validation.mjs`)
+  - Backend entry & modules: `server.mjs`, `server/` (`app.mjs`, `triageRules.mjs`, `aiService.mjs`, `middleware.mjs`, `validation.mjs`)
   - Frontend entry & modules: `App.tsx`, `types.ts`, `index.html`, `src/`, `components/`, `services/`
   - Containerization: `Dockerfile` (multi-stage Node 20 Alpine + `pnpm`)
-- **Phase 2+ Target Modular Directories (Scaffolded in Phase 1):**
+- **Phase 3+ Target Modular Directories (Scaffolded in Phase 1):**
   - `backend/` — Modular TypeScript/Node backend service (migration target for `server.mjs` + `server/`)
   - `frontend/` — Modular React/Vite client application (migration target for root UI files)
-  - `infra/k8s/` — Kubernetes manifests (**currently empty/deferred**; do not wire into CI or require local cluster tooling until Phase 2+ activation)
+  - `infra/k8s/` — Kubernetes manifests (**currently empty/deferred**; do not wire into CI or require local cluster tooling until Phase 4 activation)
 - **Do not break the active build:** `pnpm run build` (`tsc && vite build`) and `node server.mjs` must remain operational during all incremental migrations.
 
 ---
