@@ -35,11 +35,12 @@ flowchart LR
 ```
 
 ### Active Components (Root Layout)
-- **Frontend:** `App.tsx`, `types.ts`, `index.html`, `src/`, `components/` (`EmergencyForm`, `AnalysisDisplay`, `FollowUpChat`, `Header`, `ProjectInfo`, `PromptsModal`), `services/geminiService.ts`
-- **Backend:** `server.mjs` + `server/`
+- **Frontend:** `App.tsx`, `types.ts`, `index.html`, `src/`, `components/` (`EmergencyForm` with 1-tap quick-select tags & Demo GPS, `AnalysisDisplay` with "What NOT to Do" warnings & 1-tap `tel:`/share actions, `FollowUpChat`, `Header`, `ProjectInfo`, `PromptsModal`), `services/geminiService.ts`
+- **Backend:** `server.mjs` + `server/` (`app.mjs` Express factory, `triageRules.mjs` bounded timeouts & deterministic fallback/escalation, `aiService.mjs`, `validation.mjs`, `middleware.mjs` with Pino PII/image redaction)
   - `GET /api/health` — Liveness/readiness probe reporting service and AI provider initialization status
-  - `POST /api/analyze` — Validates text/location/image (`<= 50 MB`, JPEG/PNG/WebP), runs structured Gemini triage, optionally enriches with nearby facilities via Google Maps grounding, and returns `{ analysis, initialHistory, aiHistory }`
-  - `POST /api/chat` — Stateless contextual follow-up Q&A using `aiHistory` + GPS coordinates
+  - `POST /api/analyze` — Validates text/location/image (`<= 50 MB`, JPEG/PNG/WebP), runs schema-validated Gemini triage under an `8s` timeout (falling back deterministically on timeout/error), optionally enriches with nearby facilities (`5s` timeout), enforces deterministic critical escalation, and returns `{ analysis, initialHistory, aiHistory }`
+  - `POST /api/chat` — Stateless contextual follow-up Q&A (`8s` timeout) using `aiHistory` + GPS coordinates
+- **Tests:** `vitest.config.ts` + `tests/` covering `server/triageRules.mjs`, Express routes via `supertest`, `services/geminiService.ts`, and React components via `@testing-library/react`.
 - **Containerization:** Multi-stage `Dockerfile` (`node:20-alpine` builder + production image serving static `dist/` and Express on port `3000`/`PORT`).
 
 ---

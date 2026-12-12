@@ -1,13 +1,18 @@
 /**
- * Request Validation Schemas (FR-601)
- * 
- * Validates incoming API payloads against defined schemas.
- * Rejects malformed requests with 400 status and descriptive errors.
+ * Request & AI Response Validation Schemas (FR-601)
+ *
+ * Validates incoming API payloads and outgoing AI JSON payloads against strict
+ * Zod schemas so malformed inputs or unexpected LLM output are caught cleanly.
  */
 
 import { z } from 'zod';
 
-// ─── Schemas ─────────────────────────────────────────────────────────────────
+// ─── Shared Enums ────────────────────────────────────────────────────────────
+
+export const SEVERITY_ENUM = z.enum(['Critical', 'Severe', 'Moderate', 'Minor']);
+export const RESOURCE_TYPE_ENUM = z.enum(['Hospital', 'Fire_Rescue', 'Police', 'Ambulance']);
+
+// ─── Request Schemas ─────────────────────────────────────────────────────────
 
 export const locationSchema = z.object({
     latitude: z.number()
@@ -20,21 +25,23 @@ export const locationSchema = z.object({
 
 export const analyzeRequestSchema = z.object({
     description: z.string()
+        .trim()
         .min(10, 'Description must be at least 10 characters')
         .max(5000, 'Description must be at most 5,000 characters'),
     location: locationSchema,
     image: z.object({
         inlineData: z.object({
-            data: z.string(),
+            data: z.string().min(1, 'Image data cannot be empty'),
             mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp'], {
-                errorMap: () => ({ message: 'Image must be JPEG, PNG, or WebP' })
+                error: 'Image must be JPEG, PNG, or WebP',
             }),
-        })
+        }),
     }).nullable().optional(),
 });
 
 export const chatRequestSchema = z.object({
     message: z.string()
+        .trim()
         .min(1, 'Message cannot be empty')
         .max(5000, 'Message must be at most 5,000 characters'),
     aiHistory: z.array(z.object({
@@ -46,11 +53,26 @@ export const chatRequestSchema = z.object({
     location: locationSchema,
 });
 
+// ─── AI Response Schema ──────────────────────────────────────────────────────
+
+export const aiAnalysisResponseSchema = z.object({
+    severity: SEVERITY_ENUM,
+    summary: z.string().trim().min(1, 'AI summary cannot be empty'),
+    actionList: z.array(z.string().trim().min(1)).min(1, 'At least one action is required'),
+    doNotDo: z.array(z.string().trim().min(1)).min(1, 'At least one safety warning is required'),
+    resourceType: RESOURCE_TYPE_ENUM,
+});
+
 // ─── Validation Middleware Factory ────────────────────────────────────────────
 
 /**
  * Creates Express middleware that validates req.body against a Zod schema.
- * Returns 400 with descriptive errors on validation failure.
+ *
+ * Args:
+ *     schema (import('zod').ZodTypeAny): Zod schema to validate request body.
+ *
+ * Returns:
+ *     import('express').RequestHandler: Middleware returning 400 on failure.
  */
 export function validateRequest(schema) {
     return (req, res, next) => {
@@ -65,7 +87,7 @@ export function validateRequest(schema) {
                 details: errors,
             });
         }
-        // Replace body with parsed/cleaned data
+        // Replace body with parsed/sanitized data so downstream handlers receive trimmed values
         req.body = result.data;
         next();
     };

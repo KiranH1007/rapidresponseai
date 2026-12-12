@@ -19,7 +19,8 @@
 Rapid Response AI transforms unstructured emergency inputs—**text descriptions, voice dictation, scene photos, and GPS coordinates**—into immediate, structured, safety-first guidance:
 
 - **4-Tier Severity Classification:** `Critical` · `Severe` · `Moderate` · `Minor`
-- **Prioritized Action Checklist:** Ordered immediate safety, emergency-contact, and scene-stabilization steps
+- **Prioritized Action Checklist & Safety Warnings:** Ordered immediate stabilization steps, explicit "What NOT to Do" warnings, and 1-tap emergency call (`tel:`) / location share triggers
+- **2-Tap Quick Triage & Offline Fallback:** Quick-select scenario tags, Demo GPS/manual coordinates, and deterministic safety fallback if AI times out or is unavailable
 - **Geospatial Resource Discovery:** Grounded nearby hospitals, fire stations, police stations, and ambulance services via Google Maps grounding
 - **Location-Aware Follow-Up Chat:** Context-aware Q&A with local emergency numbers and informational guidance
 
@@ -52,15 +53,16 @@ rapidresponseai/
 ├── .github/workflows/        # CI (ci.yml) and tag-based Release (release.yml) pipelines
 ├── docs/
 │   ├── ARCHITECTURE.md       # System architecture & Phase 2 safety pipeline
-│   ├── ADRs/                 # Architecture Decision Records (001–003)
+│   ├── ADRs/                 # Architecture Decision Records (001–004)
 │   ├── PRD.md                # Product Requirements Document
 │   ├── TDD.md                # Technical Design Document
 │   └── FUTURE_SCOPE.md       # Evaluation framework & long-term roadmap
 ├── backend/                  # Phase 2 modular backend target (active runtime in server.mjs + server/)
 ├── frontend/                 # Phase 2 modular frontend target (active UI in root App.tsx, components/, src/)
 ├── infra/k8s/                # Deferred Kubernetes manifest placeholders (empty; unused in CI)
-├── server.mjs & server/      # Active Express backend, Zod validation, Pino logging, Gemini adapter
+├── server.mjs & server/      # Active Express backend, Zod validation, Pino logging, Gemini adapter, triage safety fallback
 ├── components/ & services/   # Active React UI components and frontend API client
+├── tests/                    # Vitest unit, Supertest API integration, and React component tests
 ├── Dockerfile                # Multi-stage Node 20 Alpine production container
 ├── CHANGELOG.md              # Keep a Changelog release history
 ├── CONTRIBUTING.md           # Branching, Conventional Commits, and PR checklist
@@ -99,10 +101,14 @@ pnpm run dev
 ```
 Open **http://localhost:5173** in your browser.
 
-### 4. Build & Typecheck
+### 4. Test, Typecheck & Build
 ```bash
-pnpm run build
+pnpm run typecheck      # TypeScript compiler check
+pnpm run test           # Vitest unit, API integration, and React component tests
+pnpm run test:coverage  # Vitest run with v8 coverage report
+pnpm run build          # TypeScript check + Vite production bundle
 ```
+*(On Windows PowerShell if `pnpm`/`npm.ps1` execution policy is restricted, use `npm.cmd test`, `npm.cmd run test:coverage`, and `npm.cmd run dev`.)*
 
 ### 5. Run with Docker (Optional, No Kubernetes Required)
 ```bash

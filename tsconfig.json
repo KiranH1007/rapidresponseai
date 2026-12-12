@@ -14,9 +14,9 @@
     "isolatedModules": true,
     "moduleDetection": "force",
     "allowJs": true,
+    "noEmit": true,
     "jsx": "react-jsx",
-    "types": ["vite/client", "node"],
-    "noEmit": true
+    "types": ["vite/client", "node"]
   },
   "include": ["src", "services", "vite.config.ts", "App.tsx", "src/vite-env.d.ts"]
 }

@@ -16,6 +16,18 @@ import rateLimit from 'express-rate-limit';
 
 export const logger = pino({
     level: process.env.LOG_LEVEL || 'info',
+    // Never log raw PII, authorization headers, or base64 image payloads
+    redact: {
+        paths: [
+            'req.headers.authorization',
+            'req.headers.cookie',
+            'req.body.image',
+            'req.body.description',
+            '*.image',
+            '*.inlineData',
+        ],
+        censor: '[REDACTED]',
+    },
     ...(process.env.NODE_ENV !== 'production' && {
         transport: {
             target: 'pino/file',
@@ -26,6 +38,14 @@ export const logger = pino({
 
 // ─── Correlation ID Middleware (FR-604) ──────────────────────────────────────
 
+/**
+ * Attaches or forwards an `x-request-id` correlation ID on every request/response.
+ *
+ * Args:
+ *     req (import('express').Request): Incoming Express request.
+ *     res (import('express').Response): Outgoing Express response.
+ *     next (import('express').NextFunction): Express continuation callback.
+ */
 export function correlationId(req, res, next) {
     const id = req.headers['x-request-id'] || randomUUID();
     req.correlationId = id;
@@ -80,8 +100,16 @@ export const apiRateLimiter = rateLimit({
 // ─── Global Error Handler (FR-605) ──────────────────────────────────────────
 
 /**
- * Catches unhandled exceptions and returns sanitized error responses.
- * No stack traces, no internal details, no file paths.
+ * Catches unhandled exceptions and returns sanitized JSON error responses.
+ *
+ * Args:
+ *     err (Error & { type?: string }): Thrown error or middleware rejection.
+ *     req (import('express').Request): Express request carrying `correlationId`.
+ *     res (import('express').Response): Express response handle.
+ *     _next (import('express').NextFunction): Unused Express next callback.
+ *
+ * Returns:
+ *     import('express').Response | void: Sanitized 4xx/5xx JSON error response.
  */
 export function globalErrorHandler(err, req, res, _next) {
     const correlationId = req.correlationId || 'unknown';

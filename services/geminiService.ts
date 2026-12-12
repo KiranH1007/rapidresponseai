@@ -1,5 +1,20 @@
+/**
+ * Frontend API client bridging React triage components to the Express backend.
+ *
+ * Isolates payload encoding, response normalization, and stateless chat history
+ * so UI components remain decoupled from transport details.
+ */
 import type { AnalysisResult, Location, ChatMessage } from '../types';
 
+/**
+ * Converts a browser File into a base64 inlineData payload for `/api/analyze`.
+ *
+ * Args:
+ *     file (File): Validated JPEG, PNG, or WebP image selected by the user.
+ *
+ * Returns:
+ *     Promise<{ inlineData: { data: string, mimeType: string } }>: Base64 image part.
+ */
 const fileToGenerativePart = async (file: File) => {
   const base64EncodedDataPromise = new Promise<string>((resolve) => {
     const reader = new FileReader();
@@ -15,6 +30,21 @@ const fileToGenerativePart = async (file: File) => {
   };
 };
 
+/**
+ * Submits an emergency report to `/api/analyze` and returns a chat session adapter.
+ *
+ * Args:
+ *     description (string): Incident text description (>= 10 characters).
+ *     image (File | null): Optional scene photo (JPEG, PNG, or WebP).
+ *     location (Location): Incident GPS or manually entered coordinates.
+ *
+ * Returns:
+ *     Promise<{ analysis: AnalysisResult, chat: object, initialHistory: ChatMessage[] }>:
+ *         Normalized triage analysis, chat stream handle, and initial conversation.
+ *
+ * Raises:
+ *     Error: When the backend rejects the request or is unreachable.
+ */
 export const startAnalysisChat = async (
   description: string,
   image: File | null,
@@ -39,10 +69,24 @@ export const startAnalysisChat = async (
   });
 
   if (!response.ok) {
-    throw new Error("Failed to connect to the backend server. Please verify the server is running.");
+    let errorMessage = 'Failed to connect to the backend server. Please verify the server is running.';
+    try {
+      const errorBody = await response.json();
+      if (errorBody?.error) {
+        errorMessage = errorBody.error;
+      }
+    } catch {
+      // Keep default fallback error message when response is not JSON
+    }
+    throw new Error(errorMessage);
   }
 
   const data = await response.json();
+  const normalizedAnalysis: AnalysisResult = {
+    ...data.analysis,
+    doNotDo: Array.isArray(data.analysis?.doNotDo) ? data.analysis.doNotDo : [],
+    nearbyResources: Array.isArray(data.analysis?.nearbyResources) ? data.analysis.nearbyResources : [],
+  };
   
   // 2. We keep track of the AI's internal history state here
   let currentAiHistory = data.aiHistory;
@@ -70,5 +114,5 @@ export const startAnalysisChat = async (
     }
   };
 
-  return { analysis: data.analysis, chat, initialHistory: data.initialHistory };
+  return { analysis: normalizedAnalysis, chat, initialHistory: data.initialHistory };
 };

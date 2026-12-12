@@ -20,6 +20,7 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [chatSession, setChatSession] = useState<Chat | null>(null);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+  const [submittedLocation, setSubmittedLocation] = useState<Location | null>(null);
 
   const handleFormSubmit = useCallback(async (description: string, image: File | null, location: Location | null) => {
     if (!description || !location) {
@@ -31,6 +32,7 @@ const App: React.FC = () => {
     setAnalysis(null);
     setChatSession(null);
     setChatHistory([]);
+    setSubmittedLocation(location);
 
     try {
       const { analysis: result, chat, initialHistory } = await startAnalysisChat(description, image, location);
@@ -51,6 +53,7 @@ const App: React.FC = () => {
     setIsLoading(false);
     setChatSession(null);
     setChatHistory([]);
+    setSubmittedLocation(null);
   }, []);
 
   const handleSendMessage = useCallback(async (message: string) => {
@@ -122,6 +125,7 @@ const App: React.FC = () => {
       return (
         <AnalysisDisplay 
           result={analysis} 
+          location={submittedLocation}
           onReset={handleReset} 
           chatHistory={chatHistory}
           onSendMessage={handleSendMessage}
