@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { AnalysisDisplay } from '../../components/AnalysisDisplay';
+import type { AnalysisResult } from '../../types';
+
+const sampleResult: AnalysisResult = {
+  severity: 'Critical',
+  summary: 'Multi-car highway collision with smoke and suspected chest injury.',
+  actionList: [
+    'Call 112 immediately and state your exact highway marker.',
+    'Keep bystanders uphill and upwind from smoke.',
+  ],
+  doNotDo: [
+    'Do NOT move injured occupants unless fire threatens the vehicle.',
+    'Do NOT remove helmets or give water to an injured person.',
+  ],
+  resourceType: 'Ambulance',
+  emergencyNumber: '112',
+  nearbyResources: [
+    { title: 'Metro Trauma Center', uri: 'https://maps.google.com/?q=12.9716,77.5946' },
+  ],
+  isFallback: false,
+};
+
+describe('AnalysisDisplay', () => {
+  it('renders severity, numbered steps, What NOT to Do warnings, and 1-tap call link', () => {
+    render(
+      <AnalysisDisplay
+        result={sampleResult}
+        location={{ latitude: 12.9716, longitude: 77.5946 }}
+        onReset={vi.fn()}
+        chatHistory={[]}
+        onSendMessage={vi.fn()}
+        isChatLoading={false}
+      />
+    );
+
+    expect(screen.getByText('Critical')).toBeInTheDocument();
+    expect(screen.getByText(/call 112 immediately/i)).toBeInTheDocument();
+    expect(screen.getByText(/do not move injured occupants/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /call emergency \(112\)/i })).toHaveAttribute('href', 'tel:112');
+    expect(screen.getByRole('link', { name: /metro trauma center/i })).toHaveAttribute(
+      'href',
+      'https://maps.google.com/?q=12.9716,77.5946'
+    );
+  });
+
+  it('displays safety fallback banner when deterministic rules were used', () => {
+    render(
+      <AnalysisDisplay
+        result={{ ...sampleResult, isFallback: true, fallbackReason: 'AI timeout' }}
+        onReset={vi.fn()}
+        chatHistory={[]}
+        onSendMessage={vi.fn()}
+        isChatLoading={false}
+      />
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(/safety fallback mode active/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/ai timeout/i);
+  });
+
+  it('shares or copies formatted location and summary on 1-tap Share click', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: undefined,
+    });
+
+    render(
+      <AnalysisDisplay
+        result={sampleResult}
+        location={{ latitude: 12.9716, longitude: 77.5946 }}
+        onReset={vi.fn()}
+        chatHistory={[]}
+        onSendMessage={vi.fn()}
+        isChatLoading={false}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /share location & summary/i }));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('https://maps.google.com/?q=12.9716,77.5946'));
+    expect(screen.getByRole('button', { name: /location & summary copied!/i })).toBeInTheDocument();
+  });
+
+  it('triggers onReset when Report Another Incident is clicked', async () => {
+    const user = userEvent.setup();
+    const onReset = vi.fn();
+    render(
+      <AnalysisDisplay
+        result={sampleResult}
+        onReset={onReset}
+        chatHistory={[]}
+        onSendMessage={vi.fn()}
+        isChatLoading={false}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /report another incident/i }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+});

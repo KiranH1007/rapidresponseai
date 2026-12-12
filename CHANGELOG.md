@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Phase 2 quick-select scenario tags, Demo GPS preset, and inline validation in `EmergencyForm`
+- "What NOT to Do" warnings, numbered stabilization steps, fallback banner, and 1-tap `tel:` call & location share triggers in `AnalysisDisplay`
+- Deterministic safety fallback engine, critical-severity escalation guard, and bounded timeouts (`8s` AI, `5s` Maps grounding, `8s` chat) in `server/triageRules.mjs`
+- Strict Zod AI output validation (`aiAnalysisResponseSchema`) and testable Express factory (`server/app.mjs`)
+- Vitest + Supertest + Testing Library unit, API integration, and React component test suite (34 tests)
+- CI `typecheck`, `test:coverage`, and `build` gates in `.github/workflows/ci.yml`
+- Phase 2 ADR (`docs/ADRs/004-phase2-triage-safety-and-vitest.md`)
 - Repository engineering and safety governance contract (`AGENTS.md`)
 - Reusable agent skills under `.agents/skills/` (`repo-doc-sync`, `release-manager`, `k8s-deploy-guard`)
 - Architecture overview (`docs/ARCHITECTURE.md`) and initial ADRs (`docs/ADRs/001–003`)

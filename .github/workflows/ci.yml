@@ -32,8 +32,11 @@ jobs:
     - name: Install dependencies
       run: pnpm install --frozen-lockfile
 
-    - name: Build and Typecheck
-      run: pnpm run build
+    - name: Typecheck
+      run: pnpm run typecheck
 
-    - name: Run tests (when configured)
-      run: pnpm run --if-present test
+    - name: Run unit and integration tests
+      run: pnpm run test:coverage
+
+    - name: Build production bundle
+      run: pnpm run build
