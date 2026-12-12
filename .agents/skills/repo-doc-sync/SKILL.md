@@ -22,4 +22,8 @@ Ensure documentation, ADRs, and inline rationale evolve atomically with code cha
    - Update `docs/ARCHITECTURE.md` if system boundaries, request flows, or safety pipelines changed.
    - Record major architectural or safety decisions in `docs/ADRs/NNN-<slug>.md` using the standard `Context`, `Decision`, `Consequences` structure and link it in `docs/ADRs/README.md`.
    - Add an entry under `[Unreleased]` in `CHANGELOG.md`.
-4. **Verify:** Confirm all Markdown links, file paths, environment variable names, and `pnpm` CLI commands match the actual codebase and run `pnpm run build`.
+4. **Enforce Standard File Naming:**
+   - Top-level docs: `UPPER_SNAKE_CASE.md` (`PRODUCT.md`, `ARCHITECTURE.md`, `ROADMAP.md`).
+   - ADRs, skill directories, and skill reference docs: `kebab-case` (`docs/ADRs/NNN-<slug>.md`, `references/<kebab-name>.md`).
+   - Source modules: `PascalCase.tsx` for React components, `camelCase.{ts,mjs}` for services/server modules, and `<TargetName>.test.{tsx,ts,mjs}` for tests. Never use informal abbreviations.
+5. **Verify:** Confirm all Markdown links, file paths, environment variable names, and `pnpm` CLI commands match the actual codebase and run `pnpm run build`.

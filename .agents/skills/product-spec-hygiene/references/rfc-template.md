@@ -1,4 +1,4 @@
-# Technical Product Owner / RFC Prompt Template
+# Feature & Phase RFC Template
 
 Use this prompt when planning a new phase, scoping a feature, or auditing `docs/` before starting implementation:
 

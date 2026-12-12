@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Lean documentation suite: `docs/README.md` (index & standards), `docs/PRODUCT.md` (product spec & SLOs), and `docs/ROADMAP.md` (phases & AI safety evaluation gates)
-- `.agents/skills/product-spec-hygiene/` skill and reusable Technical Product Owner RFC prompt template (`references/PM_SPEC_PROMPT.md`)
+- `.agents/skills/product-spec-hygiene/` skill and reusable feature/phase RFC template (`references/rfc-template.md`)
 - Phase 2 quick-select scenario tags, Demo GPS preset, and inline validation in `EmergencyForm`
 - "What NOT to Do" warnings, numbered stabilization steps, fallback banner, and 1-tap `tel:` call & location share triggers in `AnalysisDisplay`
 - Deterministic safety fallback engine, critical-severity escalation guard, and bounded timeouts (`8s` AI, `5s` Maps grounding, `8s` chat) in `server/triageRules.mjs`

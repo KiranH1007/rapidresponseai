@@ -21,10 +21,11 @@ Keep `rapidresponseai` documentation crisp, scannable, and strictly aligned with
 1. **Zero Code-Dump Duplication:** Never paste full TypeScript types, Zod schemas, Dockerfiles, or GitHub Actions YAML into `docs/`. Link directly to canonical files (e.g., `server/validation.mjs`, `types.ts`, `.github/workflows/ci.yml`).
 2. **Truthful Status Only:** Reconcile `✅ Shipped` vs `🔜 Next` vs `🗓️ Planned` tables against actual code and `CHANGELOG.md` before every merge.
 3. **No Empty Template Clutter:** Do not commit placeholder `EVAL-XXX` or `DEC-XXX` stubs. Create an ADR only when a real decision is accepted.
-4. **Safety Gate Check:** Every new product feature spec must explicitly state:
+4. **Standard Naming Only:** Name all new skill directories, RFCs, ADRs, and reference docs in clear `kebab-case` (e.g., `rfc-template.md`, `005-modular-backend.md`)—never casual abbreviations or ad-hoc `UPPER_SNAKE_CASE` inside `references/`.
+5. **Safety Gate Check:** Every new product feature spec must explicitly state:
    - End-to-end latency budget & timeout fallback behavior
    - Deterministic safety/escalation impact (no LLM-only reliance for `Critical` incidents)
    - Privacy impact (stateless/no PII persistence)
 
-## 3. Reusable PM / Technical PO Prompt
-Use [`references/PM_SPEC_PROMPT.md`](./references/PM_SPEC_PROMPT.md) whenever kicking off a new phase, RFC, or quarterly repo cleanup so product specs stay under cap and PR-ready.
+## 3. Reusable Feature & Phase RFC Template
+Use [`references/rfc-template.md`](./references/rfc-template.md) whenever kicking off a new phase, RFC, or quarterly repository review so product specs stay under cap and PR-ready.

@@ -38,6 +38,11 @@
 5. **Security Hygiene:**
    - Never hardcode secrets or commit `.env` files. API keys (`GEMINI_API_KEY`, etc.) must only be read server-side via environment variables or a secret manager.
    - Never expose raw stack traces, internal paths, or upstream SDK errors in HTTP responses.
+6. **File & Directory Naming Conventions (Mandatory):**
+   - Avoid casual abbreviations (`PM`, `tmp`, `misc`, `prompt`) in file or directory names.
+   - **Root & Top-Level Governance Docs:** `UPPER_SNAKE_CASE.md` (`README.md`, `PRODUCT.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `CHANGELOG.md`).
+   - **ADRs, Skills & Skill References:** `kebab-case` (`docs/ADRs/NNN-<kebab-slug>.md`, `.agents/skills/<skill-name>/SKILL.md`, `references/<kebab-name>.md`).
+   - **React Components:** `PascalCase.tsx` (`EmergencyForm.tsx`); **Services/Server Modules:** `camelCase.{ts,mjs}` (`triageRules.mjs`, `geminiService.ts`); **Tests:** `<TargetName>.test.{tsx,ts,mjs}`.
 
 ---
 
