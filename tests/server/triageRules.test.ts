@@ -6,7 +6,7 @@ import {
     parseAndValidateAiAnalysis,
     resolveEmergencyNumber,
     withTimeout,
-} from '../../server/triageRules.mjs';
+} from '../../backend/src/services/triageRules.js';
 
 describe('triageRules', () => {
     describe('resolveEmergencyNumber', () => {
@@ -36,11 +36,11 @@ describe('triageRules', () => {
 
     describe('parseAndValidateAiAnalysis', () => {
         const validPayload = {
-            severity: 'Critical',
+            severity: 'Critical' as const,
             summary: 'Multi-vehicle crash with smoke.',
             actionList: ['Call emergency services', 'Move bystanders back'],
             doNotDo: ['Do not move injured passengers unless fire threatens'],
-            resourceType: 'Ambulance',
+            resourceType: 'Ambulance' as const,
         };
 
         it('parses valid raw and fenced JSON responses', () => {

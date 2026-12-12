@@ -1,10 +1,11 @@
 // @vitest-environment node
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../server/app.mjs';
-import { createAIService } from '../../server/aiService.mjs';
+import { createApp } from '../../backend/src/app.js';
+import { createAIService } from '../../backend/src/services/aiService.js';
+import type { AIProvider, AppLogger } from '../../backend/src/types/triage.js';
 
-const silentLogger = {
+const silentLogger: AppLogger = {
     info: vi.fn(),
     warn: vi.fn(),
     error: vi.fn(),
@@ -16,7 +17,11 @@ const sampleLocation = { latitude: 12.9716, longitude: 77.5946 };
 describe('Express API Integration', () => {
     describe('GET /api/health', () => {
         it('returns healthy when AI service is connected', async () => {
-            const mockAi = { name: 'Gemini (mock)' };
+            const mockAi: AIProvider = {
+                name: 'Gemini (mock)',
+                analyzeEmergency: vi.fn(),
+                createChatSession: vi.fn(),
+            };
             const app = createApp({ aiService: mockAi, logger: silentLogger, enableRateLimit: false });
 
             const res = await request(app).get('/api/health');
@@ -188,8 +193,9 @@ describe('Express API Integration', () => {
         });
 
         it('returns 504 when chat exceeds timeout', async () => {
-            const mockAi = {
+            const mockAi: AIProvider = {
                 name: 'mock',
+                analyzeEmergency: vi.fn(),
                 createChatSession: () => ({
                     sendMessage: () => new Promise((resolve) => setTimeout(() => resolve({ text: 'late' }), 100)),
                     getHistory: async () => [],

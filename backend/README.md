@@ -1,17 +1,23 @@
-# Backend Workspace (Phase 3 Migration Target)
+# Backend Workspace (`backend/`)
 
-This directory is the Phase 3 target home for the modularized Express/TypeScript backend service.
+Active strict TypeScript Express backend service for `rapidresponseai`.
 
-> **Current Active Runtime:** Prior to Phase 3 modularization (see [`docs/ROADMAP.md`](../docs/ROADMAP.md)), the active production backend runs from the repository root:
-> - [`server.mjs`](../server.mjs)
-> - [`server/app.mjs`](../server/app.mjs)
-> - [`server/triageRules.mjs`](../server/triageRules.mjs)
-> - [`server/aiService.mjs`](../server/aiService.mjs)
-> - [`server/middleware.mjs`](../server/middleware.mjs)
-> - [`server/validation.mjs`](../server/validation.mjs)
+## Structure
 
-## Planned Phase 3 Structure
-- `src/` — Modular Express app, config, Zod validators, safety escalation engine, AI/Geo provider adapters, routes, and controllers
-- `tests/` — Unit, integration, and safety-evaluation test suites
+- `tsconfig.json` — Strict `NodeNext` TypeScript build targeting `backend/dist/`
+- `src/server.ts` — HTTP server entrypoint and graceful `SIGTERM`/`SIGINT` shutdown
+- `src/app.ts` — Testable Express factory (`/api/health`, `/api/analyze`, `/api/chat`)
+- `src/schemas/validation.ts` — Runtime Zod request and AI response schemas
+- `src/services/triageRules.ts` — Deterministic safety fallback, regional emergency numbers, and timeout guard
+- `src/services/aiService.ts` — Model-agnostic `AIProvider` port and `GeminiProvider` adapter
+- `src/middleware/index.ts` — Pino PII-redacted logger, correlation ID, rate limiter, and global error handler
+- `src/types/triage.ts` — Shared backend domain and provider interfaces
 
-See [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) and [`AGENTS.md`](../AGENTS.md) before adding code here.
+## Commands
+
+```bash
+pnpm run typecheck      # Check frontend and backend TypeScript
+pnpm run build:backend  # Compile backend/src -> backend/dist
+pnpm run server         # Compile and run Node backend server
+pnpm run test           # Run Vitest unit, API integration, and UI tests
+```

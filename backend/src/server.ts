@@ -6,20 +6,22 @@
  */
 
 import dotenv from 'dotenv';
-import { createAIService } from './server/aiService.mjs';
-import { createApp } from './server/app.mjs';
-import { logger } from './server/middleware.mjs';
+import { createApp } from './app.js';
+import { logger } from './middleware/index.js';
+import { createAIService } from './services/aiService.js';
+import type { AIProvider } from './types/triage.js';
 
 dotenv.config();
 
 const port = process.env.PORT || 3000;
 
-let aiService = null;
+let aiService: AIProvider | null = null;
 try {
     aiService = createAIService();
     logger.info({ provider: aiService.name }, 'AI service initialized');
 } catch (err) {
-    logger.fatal({ err: err.message }, 'Failed to initialize AI service');
+    const error = err as Error;
+    logger.fatal({ err: error.message }, 'Failed to initialize AI service');
     // Server still starts so deterministic safety fallback & /api/health stay available
 }
 
@@ -39,7 +41,7 @@ const server = app.listen(port, () => {
  * Args:
  *     signal (string): OS signal received (e.g., SIGTERM, SIGINT).
  */
-function shutdown(signal) {
+function shutdown(signal: string): void {
     logger.info({ signal }, 'Shutting down server gracefully');
     server.close(() => {
         process.exit(0);

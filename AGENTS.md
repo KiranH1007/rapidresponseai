@@ -8,15 +8,14 @@
 
 `rapidresponseai` is a multimodal emergency triage assistant (text, voice, images, and GPS coordinates) built with React, TypeScript, Vite, Tailwind CSS, Express, Zod, Pino, and Google Gemini.
 
-- **Current Active Runtime (v1.x):**
-  - Backend entry & modules: `server.mjs`, `server/` (`app.mjs`, `triageRules.mjs`, `aiService.mjs`, `middleware.mjs`, `validation.mjs`)
+- **Current Active Runtime:**
+  - Backend entry & modules: `backend/src/` (`server.ts`, `app.ts`, `schemas/validation.ts`, `services/triageRules.ts`, `services/aiService.ts`, `middleware/index.ts`, `types/triage.ts`) compiled to `backend/dist/`
   - Frontend entry & modules: `App.tsx`, `types.ts`, `index.html`, `src/`, `components/`, `services/`
   - Containerization: `Dockerfile` (multi-stage Node 20 Alpine + `pnpm`)
-- **Phase 3+ Target Modular Directories (Scaffolded in Phase 1):**
-  - `backend/` — Modular TypeScript/Node backend service (migration target for `server.mjs` + `server/`)
-  - `frontend/` — Modular React/Vite client application (migration target for root UI files)
-  - `infra/k8s/` — Kubernetes manifests (**currently empty/deferred**; do not wire into CI or require local cluster tooling until Phase 4 activation)
-- **Do not break the active build:** `pnpm run build` (`tsc && vite build`) and `node server.mjs` must remain operational during all incremental migrations.
+- **Pending Modular & Infra Directories:**
+  - `frontend/` — Modular React/Vite client application (migration target for root UI files in a dedicated PR)
+  - `infra/k8s/` — Kubernetes manifests (**currently empty/deferred**; do not wire into CI or require local cluster tooling until activated)
+- **Do not break the active build:** `pnpm run build` (`tsc && vite build && tsc -p backend/tsconfig.json`) and `pnpm run server` must remain operational during all incremental migrations.
 
 ---
 
@@ -34,7 +33,7 @@
    - Never trust client-supplied severity, triage flags, or unvalidated AI output.
 4. **Clean, Modular Architecture:**
    - Keep functions single-purpose with shallow nesting and early returns.
-   - Isolate AI provider SDK calls behind an adapter/service boundary (`server/aiService.mjs` / future `backend/`) so models can be swapped or tested deterministically.
+   - Isolate AI provider SDK calls behind an adapter/service boundary (`backend/src/services/aiService.ts`) so models can be swapped or tested deterministically.
 5. **Security Hygiene:**
    - Never hardcode secrets or commit `.env` files. API keys (`GEMINI_API_KEY`, etc.) must only be read server-side via environment variables or a secret manager.
    - Never expose raw stack traces, internal paths, or upstream SDK errors in HTTP responses.
