@@ -3,3 +3,14 @@ node_modules
 dist
 npm-debug.log
 Dockerfile
+
+# Secrets — NEVER copy into the image
+.env
+.env.*
+
+# Unnecessary in Docker
+.git
+.github
+docs
+*.md
+!package.json

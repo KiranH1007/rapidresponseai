@@ -5,23 +5,25 @@
 # |<----   Try To Limit Each Line to a Maximum Of 72 Characters   ---->|
 
 # Provide links to any relevant tickets, articles, or other resources
-# Resolves: #123
+# Refs: #123
 
 # --- COMMIT END ---
 # Type can be
 #   feat     (new feature)
 #   fix      (bug fix)
+#   docs     (changes to documentation or governance)
+#   infra    (Docker, CI/CD, Kubernetes, or cloud infrastructure)
+#   test     (adding or updating tests; no production code change)
 #   refactor (refactoring production code)
-#   style    (formatting, missing semi colons, etc; no code change)
-#   docs     (changes to documentation)
-#   test     (adding or refactoring tests; no production code change)
-#   chore    (updating tasks/dependencies etc; no production code change)
 #   perf     (code change that improves performance)
 #   ci       (changes to CI configuration files and scripts)
+#   build    (build system or dependency changes)
+#   chore    (updating tasks, release prep, etc.)
+#   style    (formatting, missing semicolons, etc.)
+#   revert   (reverting a previous commit)
 # --------------------
 # Remember to
-#   Capitalize the subject line
-#   Use the imperative mood in the subject line (e.g., "Add feature" not "Added feature")
-#   Do not end the subject line with a period
+#   Use the imperative mood in the subject line (e.g., "add feature" not "added feature")
+#   Keep the subject line <= 50 characters with no trailing period
 #   Separate subject from body with a blank line
-#   Use the body to explain what and why vs. how
+#   Wrap body lines at 72 characters explaining what changed and why

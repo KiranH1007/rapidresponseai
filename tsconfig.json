@@ -15,7 +15,8 @@
     "moduleDetection": "force",
     "allowJs": true,
     "jsx": "react-jsx",
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node"],
+    "noEmit": true
   },
   "include": ["src", "services", "vite.config.ts", "App.tsx", "src/vite-env.d.ts"]
 }

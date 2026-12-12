@@ -1,269 +1,137 @@
-# 🚨 Rapid Response AI: Multimodal Emergency Incident Analyzer
+# 🚨 Rapid Response AI
 
-**When seconds count, Rapid Response AI delivers critical intelligence.**
+**Multimodal, safety-first AI emergency triage and response guidance.**
 
-Rapid Response AI is an advanced, AI-powered emergency assistance platform that provides real-time, structured analysis of emergency situations. Built with Google's Gemini 2.5 Flash model, this application transforms how first responders and bystanders assess and respond to critical incidents—from traffic accidents and medical emergencies to fires, natural disasters, and security threats.
+[![CI Pipeline](https://github.com/KiranH1007/rapidresponseai/actions/workflows/ci.yml/badge.svg)](https://github.com/KiranH1007/rapidresponseai/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Release](https://img.shields.io/badge/Version-1.0.0-green.svg)](./CHANGELOG.md)
+[![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Gemini 2.5 Flash](https://img.shields.io/badge/AI-Gemini%202.5%20Flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
+[![Conventional Commits](https://img.shields.io/badge/Commits-Conventional-FE5196?logo=conventionalcommits&logoColor=white)](./CONTRIBUTING.md)
 
-## 🎯 Evolution & Mission
-
-**From Hospital-Focused to Comprehensive Emergency Response**
-
-What began as a specialized tool for analyzing traffic accidents and locating nearby hospitals has evolved into a comprehensive emergency response system. Rapid Response AI now handles:
-
-- 🏥 **Medical Emergencies** - Accidents, injuries, cardiac events, and health crises
-- 🔥 **Fire Incidents** - Structure fires, wildfires, and fire-related emergencies  
-- 🚔 **Security Threats** - Criminal activity, active threats, and public safety incidents
-- 🚑 **Multi-Service Coordination** - Intelligent routing to hospitals, fire stations, police, and ambulance services
-
-## ⚡ Key Capabilities
-
-### Intelligent Severity Assessment
-The system categorizes incidents into four severity levels with color-coded visual indicators:
-- 🔴 **Critical** - Immediate life-threatening situations requiring urgent intervention
-- 🟠 **Severe** - Serious injuries or dangerous conditions needing rapid response
-- 🟡 **Moderate** - Significant incidents requiring professional attention
-- 🟢 **Minor** - Low-risk situations with minimal immediate danger
-
-### Prioritized Action Items
-Every analysis includes a **prioritized, actionable checklist** that guides responders through critical steps in order of importance:
-1. **Immediate Safety** - Secure the scene and protect lives
-2. **Emergency Services** - Contact appropriate responders with **location-aware emergency numbers** (911 for USA, 108 for India, 999 for UK, etc.)
-3. **Stabilization** - Basic first aid and scene management
-4. **Resource Coordination** - Connect with nearby emergency facilities
-
-### Multimodal Intelligence
-- 📝 **Text Analysis** - Natural language processing of incident descriptions
-- 📸 **Image Recognition** - Visual analysis of photos to assess damage, injuries, and scene conditions
-- 📍 **Geolocation Intelligence** - Automatic detection of nearby emergency resources based on incident type
-- 🗣️ **Voice Input** - Speech-to-text for hands-free reporting in high-stress situations
-- 🌍 **Location-Aware Emergency Numbers** - Automatically suggests the correct emergency number based on user's location (911 for USA, 108 for India, 999 for UK, 112 for EU, etc.)
-
-### Real-Time Resource Discovery
-Automatically locates and provides direct navigation links to:
-- Hospitals and medical facilities
-- Fire stations and rescue services
-- Police stations and security resources
-- Ambulance services and emergency medical transport
-
-View your app in [AI Studio](https://ai.studio/apps/drive/1O9LowMYc6D-Glsu06gXrlWcuXV9A1eVR)
+> ⚠️ **Safety Notice:** Rapid Response AI provides **informational first-response bystander guidance**—it is **not** a substitute for professional emergency dispatch, medical diagnosis, or legal advice. In any life-threatening emergency, contact local emergency services (`112`, `911`, `999`, `108`) immediately.
 
 ---
 
-## ✨ Application Goal and User Experience (UX)
+## 🎯 Overview
 
-The primary goal is to provide a reliable, step-by-step assessment for first responders or bystanders in high-stress emergency situations. Rapid Response AI bridges the critical gap between incident occurrence and professional response, delivering structured, actionable intelligence that can save lives.
+Rapid Response AI transforms unstructured emergency inputs—**text descriptions, voice dictation, scene photos, and GPS coordinates**—into immediate, structured, safety-first guidance:
 
-### User Flow: Simple and Intuitive
-
-The application's interface guides the user through three simple steps (as seen in the screenshot):
-1.  **Describe the incident:** Input text description of the emergency.
-2.  **Upload a photo (Optional):** Provide visual context for multimodal analysis.
-3.  **Get location:** Capture precise geolocation for finding nearby resources.
-
-### Enhanced User Features
-
-* **Accessibility:** **Speech-to-Text** integration allows users to dictate incident descriptions, which is vital in high-stress scenarios.
-* **Real-time Feedback:** **Streaming Chat Responses** provide immediate, token-by-token feedback during follow-up conversations with natural language responses (not JSON).
-* **Location-Aware Emergency Numbers:** Automatically provides country-specific emergency numbers (911 for USA, 108 for India, 999 for UK, etc.) based on user's geolocation.
-* **Quick Actions:** Features **One-Click Map Links** for instant hospital navigation and a **Copy Summary Button** for quickly sharing critical information.
+- **4-Tier Severity Classification:** `Critical` · `Severe` · `Moderate` · `Minor`
+- **Prioritized Action Checklist:** Ordered immediate safety, emergency-contact, and scene-stabilization steps
+- **Geospatial Resource Discovery:** Grounded nearby hospitals, fire stations, police stations, and ambulance services via Google Maps grounding
+- **Location-Aware Follow-Up Chat:** Context-aware Q&A with local emergency numbers and informational guidance
 
 ---
 
-## 🧠 AI Best Practices & Technical Design
+## 🏗️ Architecture Overview
 
-The core of this application is its reliable interaction with the Gemini API, achieved through specific engineering best practices.
-
-### Multimodal Analysis Workflow
-
-The application bundles the user's text, image, and location and sends it to the **`gemini-2.5-flash`** model.
-
-1.  **Role Definition:** A strict `systemInstruction` defines the AI's role as a concise, safety-first emergency assistant capable of analyzing multiple emergency types (medical, fire, security, etc.).
-2.  **Structured Output:** A dedicated **`responseSchema`** is enforced, compelling the model to return the initial analysis as a clean, predictable **JSON object** containing:
-   - **Severity Level** - Categorized as Critical, Severe, Moderate, or Minor
-   - **Summary** - Factual assessment of the incident
-   - **Prioritized Action List** - Ordered steps for immediate response (3-5 critical actions)
-   - **Resource Type** - Intelligent determination of needed services (Hospital, Fire_Rescue, Police, Ambulance)
-   - **Nearby Resources** - Location-based emergency facility discovery via Google Maps integration
-3.  **Conversational State:** After the initial analysis, the history is used to seamlessly start a persistent chat session with natural language responses (not JSON). The chat is location-aware and provides country-specific emergency numbers based on the user's coordinates, allowing users to ask contextual follow-up questions about the incident, response procedures, or resource availability.
-
-### Cloud Run Deployment Challenges & Solutions
-
-The deployment involved resolving several common conflicts between front-end build tools (Vite) and serverless hosting (Cloud Run).
-
-| Challenge Faced | Root Cause | Implemented Solution |
-| :--- | :--- | :--- |
-| **Blank Screen / 404** | Missing `build` step or incorrect `serve` path. | Implemented a multi-stage **`Dockerfile`** to run `pnpm run build` and configured the final stage to serve the **`./build`** directory. |
-| **Missing CSS/Colors** | Incorrect asset pathing (`/assets/...`) in the built HTML. | Added **`homepage: "./"`** in `package.json` (or configured `base: ''` in `vite.config.js`) and performed full cache-busting and redeployment. |
-| **`API_KEY` Error on Startup**| The front-end build tool (Vite) was unable to read `process.env.API_KEY` during the build phase, resulting in an empty hardcoded key. | The API key check was refactored to use **Vite's environment variable system** (`import.meta.env.VITE_API_KEY`) and passed as a build argument in the Dockerfile to ensure the key is available during the build process. |
-
----
-
-## ⚙️ Technical Architecture & Setup
-
-### System Architecture Diagram
+The application uses a **client-server architecture** where the React frontend sends requests to `/api/*` on a stateless Express backend. API keys (`GEMINI_API_KEY`) stay strictly server-side.
 
 ```mermaid
-graph TB
-    subgraph "Frontend Application"
-        A[React + TypeScript] --> B[Vite Build Tool]
-        B --> C[Tailwind CSS]
-        C --> D[Static Assets]
-    end
-    
-    subgraph "Build & Deployment"
-        E[Source Code] --> F[Docker Multi-Stage Build]
-        F --> G[Node.js 20 Alpine]
-        G --> H[pnpm Install]
-        H --> I[Vite Build]
-        I --> J[Docker Image]
-        J --> K[Artifact Registry]
-    end
-    
-    subgraph "Google Cloud Platform"
-        K --> L[Cloud Run]
-        M[Secret Manager] --> L
-        L --> N[Static File Server]
-    end
-    
-    subgraph "Runtime Flow"
-        O[User Browser] -->|HTTPS| L
-        L -->|API Calls| P[Google Gemini 2.5 Flash]
-        P -->|JSON Response| L
-        L -->|Location Query| Q[Google Maps API]
-        Q -->|Nearby Resources| L
-        L -->|HTML/CSS/JS| O
-    end
-    
-    style A fill:#61dafb
-    style B fill:#646cff
-    style C fill:#06b6d4
-    style P fill:#4285f4
-    style Q fill:#4285f4
-    style L fill:#34a853
-    style M fill:#ea4335
+flowchart LR
+    Browser["React 19 + Vite + Tailwind\n(Text / Voice / Image / GPS)"] -->|"/api/analyze\n/api/chat\n/api/health"| Server["Express API Server\n(Helmet, CORS, Pino, Rate Limit, Zod)"]
+    Server --> AIService["AI Service Abstraction\n(server/aiService.mjs)"]
+    AIService -->|"Structured JSON\nresponseSchema"| Gemini["Google Gemini 2.5 Flash"]
+    AIService -->|"Maps Grounding\n(Graceful Fallback)"| Maps["Nearby Emergency Facilities"]
 ```
 
-### Technology Stack Architecture
+- **Detailed Architecture:** [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
+- **Product & Technical Specs:** [`docs/PRD.md`](./docs/PRD.md) · [`docs/TDD.md`](./docs/TDD.md) · [`docs/FUTURE_SCOPE.md`](./docs/FUTURE_SCOPE.md)
+- **Architecture Decision Records:** [`docs/ADRs/`](./docs/ADRs/README.md)
 
-```mermaid
-graph LR
-    subgraph "Client-Side Technologies"
-        A[React 19.2] --> B[TypeScript 5.5]
-        B --> C[Vite 5.4]
-        C --> D[Tailwind CSS 3.4]
-        D --> E[Web Speech API]
-    end
-    
-    subgraph "Build & Package Management"
-        F[pnpm] --> G[Node.js 20]
-        G --> H[Docker Multi-Stage]
-        H --> I[Alpine Linux]
-    end
-    
-    subgraph "AI & APIs"
-        J[Google Gemini API] --> K[Gemini 2.5 Flash Model]
-        J --> L[Google Maps Grounding]
-        J --> M[Structured JSON Output]
-    end
-    
-    subgraph "Cloud Infrastructure"
-        N[Google Cloud Run] --> O[Serverless Container]
-        P[Artifact Registry] --> N
-        Q[Secret Manager] --> N
-        R[Cloud Build] --> P
-    end
-    
-    A --> J
-    N --> J
-    N --> L
-    
-    style A fill:#61dafb
-    style J fill:#4285f4
-    style N fill:#34a853
-    style Q fill:#ea4335
-```
-
-**1. ⚙️ Deployment Flow (Build and Setup)**
-
-This flow details how the application is built, secured, and deployed on Google Cloud.
-
-| Component | Role | Action/Interaction |
-| :--- | :--- | :--- |
-| **SourceRepository** | Stores application code | Code is pulled by Cloud Build upon trigger. |
-| **Google Cloud Build** | CI/CD Orchestration | Runs docker build (multi-stage) and pushes the final container image. |
-| **Google Artifact Registry** | Container Image Storage | Stores the rapid-response-ai:latest image, acting as the source for Cloud Run. |
-| **Google Secret Manager** | Key Security | Securely stores the gemini-api-key and provides it to Cloud Run at container startup. | 
-| **Google Cloud Run** | Frontend Hosting (Serverless) | Deploys the container image, retrieves the secret, and serves the application. |
-
-**2. ⚡ Runtime Flow (User Interaction and Analysis)**
-
-   This flow details the path a user's emergency request takes from the browser to the AI and back.
-
-| Step | Component | Action |
-| :--- | :--- | :--- |
-| **1. User Interaction** | Browser (Client Application)| User fills out an Emergency Report (Text, Image, Location) and sends the Multimodal Request to the Cloud Run service URL. |
-| **2. Secure Relay** | Google Cloud Run (Frontend Service) | Receives the request. It uses the securely injected API_KEY (from Secret Manager) to authenticate the request before forwarding it. |
-| **3. AI Processing** | Google Gemini API | Processes the request using the gemini-2.5-flash model. It uses the defined systemInstruction and responseSchema to return a Structured JSON Analysis. |
-| **4. Data Return** | Google Cloud Run (Frontend Service) | Relays the AI's Structured JSON Analysis back to the client. | 
-| **5. Display Results** | Browser (Client Application) | Displays the Analysis Results (Severity Assessment with color-coded indicators, Prioritized Action Items, Nearby Emergency Resources based on incident type) and manages follow-up chat. |
-
-### Run Locally
-
-**Prerequisites:** Node.js, **pnpm**, and a local Gemini API Key.
-
-1.  **Install dependencies:**
-    ```bash
-    pnpm install
-    ```
-2.  **Build the docker image locally:**
-   
-    To successfully build the image locally
-    ```bash
-    # Build dockerfile with API key
-    docker build --build-arg VITE_API_KEY="YOUR_ACTUAL_GEMINI_API_KEY" -t rapidresponseai .
-    ```
-    
-3. **Run the docker locally:**
-   
-   To successfully run locally, you must pass your Gemini API Key as a build argument during the Docker build process:
-   ```bash
-   # Run the application in the Docker container for local testing
-   docker run -p 3001:3001 --rm rapidresponseai
-   ```
-    
-4.  **Test the docker container which is running the application:**
-   
-     Application should now be running. You can access it in with browser or via curl
-     ```bash
-    # Using curl in terminal
-    curl http://localhost:3001
-    ```
-     
 ---
 
-## 💡 Impact & Future Vision
+## 📁 Repository Structure
 
-Rapid Response AI represents a significant advancement in emergency response technology. What started as a hospital-focused accident analyzer has evolved into a comprehensive emergency intelligence platform capable of handling diverse crisis scenarios.
+```text
+rapidresponseai/
+├── AGENTS.md                 # Authoritative engineering, git, and AI-safety governance
+├── .agents/skills/           # Reusable agent skills (repo-doc-sync, release-manager, k8s-deploy-guard)
+├── .github/workflows/        # CI (ci.yml) and tag-based Release (release.yml) pipelines
+├── docs/
+│   ├── ARCHITECTURE.md       # System architecture & Phase 2 safety pipeline
+│   ├── ADRs/                 # Architecture Decision Records (001–003)
+│   ├── PRD.md                # Product Requirements Document
+│   ├── TDD.md                # Technical Design Document
+│   └── FUTURE_SCOPE.md       # Evaluation framework & long-term roadmap
+├── backend/                  # Phase 2 modular backend target (active runtime in server.mjs + server/)
+├── frontend/                 # Phase 2 modular frontend target (active UI in root App.tsx, components/, src/)
+├── infra/k8s/                # Deferred Kubernetes manifest placeholders (empty; unused in CI)
+├── server.mjs & server/      # Active Express backend, Zod validation, Pino logging, Gemini adapter
+├── components/ & services/   # Active React UI components and frontend API client
+├── Dockerfile                # Multi-stage Node 20 Alpine production container
+├── CHANGELOG.md              # Keep a Changelog release history
+├── CONTRIBUTING.md           # Branching, Conventional Commits, and PR checklist
+└── SECURITY.md               # Vulnerability disclosure & security practices
+```
 
-### Real-World Applications
-- **First Responders** - Quick scene assessment and resource coordination
-- **Bystanders** - Guided response in high-stress situations
-- **Emergency Dispatch** - Structured incident data for better resource allocation
-- **Training & Education** - Learning tool for emergency response procedures
+---
 
-### Technical Excellence
-The application demonstrates production-grade engineering with:
-- **Structured AI Output** - Reliable JSON schemas for consistent data parsing
-- **Multimodal Processing** - Text, image, and location intelligence
-- **Severity Categorization** - Four-tier assessment system (Critical → Minor)
-- **Prioritized Actions** - Ordered response steps for maximum effectiveness
-- **Resource Intelligence** - Automatic discovery of appropriate emergency facilities
-- **Cloud-Native Architecture** - Scalable, serverless deployment on Google Cloud Run
+## 🚀 Local Quickstart
 
-When a user interacts with the application—**inputting data and clicking "Analyze Situation"—they are triggering a powerful, secure, and multi-step process that delivers reliable, life-saving information.** The system moves beyond a simple chat interface, functioning as a dependable emergency intelligence platform that can make a critical difference in moments that matter most.
+### Prerequisites
+- [Node.js](https://nodejs.org/) **v20+**
+- [pnpm](https://pnpm.io/) **v9+** (`corepack enable`)
+- A [Google Gemini API Key](https://aistudio.google.com/apikey)
+
+### 1. Clone & Install
+```bash
+git clone https://github.com/KiranH1007/rapidresponseai.git
+cd rapidresponseai
+pnpm install --frozen-lockfile
+```
+
+### 2. Configure Environment Variables
+```bash
+cp .env.example .env
+```
+Add your key to `.env` (never commit `.env`):
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+```
+
+### 3. Run Locally (Development)
+```bash
+# Starts Vite dev server (http://localhost:5173) and Express backend (http://localhost:3000)
+pnpm run dev
+```
+Open **http://localhost:5173** in your browser.
+
+### 4. Build & Typecheck
+```bash
+pnpm run build
+```
+
+### 5. Run with Docker (Optional, No Kubernetes Required)
+```bash
+docker build -t rapidresponseai .
+docker run --rm -p 3000:3000 -e GEMINI_API_KEY="your_key_here" rapidresponseai
+```
+Open **http://localhost:3000** (health probe available at `GET /api/health`).
+
+---
+
+## 🛡️ Engineering & Agent Governance
+
+All human contributors and AI agents must follow [`AGENTS.md`](./AGENTS.md):
+- **Code Documentation:** Google-style docstrings and *why-focused* inline comments on all files.
+- **Git & Commits:** Feature-branch PR workflow targeting `main` with Conventional Commits (`feat:`, `fix:`, `docs:`, `infra:`, `test:`).
+- **Safety-First AI Rules:** Strict `< 5s` triage latency budget, schema-validated structured JSON outputs, deterministic emergency-services escalation (`112`/`911`/`108`/`999`) for critical trauma/fire, and zero hallucinated medical/legal claims.
+- **Definition of Done:** Every code change must update tests and documentation before completion.
+
+---
+
+## 🗺️ Roadmap
+
+- **Phase 1 — Repository & Agent Governance (Complete):** `AGENTS.md`, `.agents/skills/`, `docs/ARCHITECTURE.md`, `docs/ADRs/`, CI/Release workflows, and Phase 2 directory scaffolding (`backend/`, `frontend/`, deferred `infra/k8s/`).
+- **Phase 2 — Core Hardening & Modularization:** Migrate active code into `backend/` and `frontend/`, implement deterministic emergency-services escalation engine, enforce strict request timeouts, and establish unit/integration/safety test suites.
+- **Phase 3 — Multimodal & Evaluation Hardening:** Voice transcript normalization, multi-image/media resilience, golden safety evaluation dataset, and latency observability.
+- **Phase 4 — Kubernetes & Multi-Provider Resilience:** Activate hardened `infra/k8s/` manifests (validated via `k8s-deploy-guard`), secondary AI provider failover, and production SLO alerting.
 
 ---
 
 ## 📜 License
 
-MIT License – See [LICENSE](https://github.com/KiranH1007/rapidresponseai/tree/main?tab=MIT-1-ov-file#MIT-1-ov-file)
+MIT License — see [LICENSE](./LICENSE).
