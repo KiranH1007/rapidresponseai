@@ -3,7 +3,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { FollowUpChat } from '../../components/FollowUpChat';
+import { FollowUpChat } from '../../frontend/src/components/FollowUpChat';
 
 describe('FollowUpChat', () => {
   it('renders conversation history and sends trimmed user questions', async () => {

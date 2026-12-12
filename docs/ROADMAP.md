@@ -8,14 +8,14 @@
 |---|---|---|---|
 | **Phase 1: Governance & Baseline** | `AGENTS.md`, `.agents/skills/`, CI/Release pipelines, Helmet/CORS/Zod/Pino baseline, Phase 2 directory scaffolds | ✅ Complete | Protected PR workflow, CI passing, ADRs `001–003` accepted |
 | **Phase 2: Safety Triage & Testing** | `server/triageRules.mjs` deterministic escalation/fallback, bounded timeouts (`8s`/`5s`/`8s`), quick-select UX, Vitest suite | ✅ Complete | 34 Vitest/Supertest/RTL tests passing, ADR `004` accepted |
-| **Phase 3: Modularization & Safety Evals** | Migrate backend to strict TypeScript (`backend/`), migrate UI into `frontend/`, golden safety evaluation dataset, latency/SLO telemetry | 🔜 In Progress | `backend/` active; `frontend/` migration + golden safety eval >= 95% critical recall |
+| **Phase 3: Modularization & Safety Evals** | Modularize `backend/` & `frontend/` TS workspaces, golden safety evaluation dataset, latency/SLO telemetry | 🔜 In Progress | `backend/` & `frontend/` active; golden safety eval >= 95% critical recall |
 | **Phase 4: Resilience & Kubernetes** | Secondary AI provider adapter/failover behind `aiService`, activate `infra/k8s/` via `k8s-deploy-guard`, production SLO alerting | 🗓️ Planned | Zero-downtime K8s readiness/liveness probes, multi-provider failover verified |
 
 ---
 
 ## 2. Phase 3 Priorities (Next Up)
 
-1. **Strangler-Fig Modularization:** Backend migrated to strict TypeScript under `backend/`; next migrate root React UI into `frontend/` without breaking `Dockerfile` or CI.
+1. **Strangler-Fig Modularization (Complete):** Backend and frontend migrated under `backend/` and `frontend/` without breaking `Dockerfile` or CI.
 2. **Golden Safety Evaluation Dataset:** Curate a deterministic evaluation fixture set (cardiac arrest, severe bleeding, active fire, minor sprain, ambiguous/low-confidence, prompt injection) run in CI against mock/live evaluators.
 3. **Observability Hardening:** Emit structured P50/P95 stage latency fields (`validationMs`, `aiMs`, `groundingMs`, `fallbackUsed`) in Pino logs for SLO tracking.
 

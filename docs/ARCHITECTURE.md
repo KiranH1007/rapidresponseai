@@ -35,12 +35,12 @@ flowchart LR
 ```
 
 ### Active Components
-- **Frontend (Root Layout):** `App.tsx`, `types.ts`, `index.html`, `src/`, `components/` (`EmergencyForm` with 1-tap quick-select tags & Demo GPS, `AnalysisDisplay` with "What NOT to Do" warnings & 1-tap `tel:`/share actions, `FollowUpChat`, `Header`, `ProjectInfo`, `PromptsModal`), `services/geminiService.ts`
+- **Frontend (`frontend/`):** `frontend/index.html`, `frontend/src/` (`App.tsx`, `main.tsx`, `index.css`, `types.ts`, `components/` including `EmergencyForm` with 1-tap quick-select tags & Demo GPS, `AnalysisDisplay` with "What NOT to Do" warnings & 1-tap `tel:`/share actions, `FollowUpChat`, `Header`, `ProjectInfo`, plus `services/geminiService.ts`)
 - **Backend (`backend/src/` -> `backend/dist/`):** `server.ts`, `app.ts` (Express factory), `services/triageRules.ts` (bounded timeouts & deterministic fallback/escalation), `services/aiService.ts`, `schemas/validation.ts`, `middleware/index.ts` (Pino PII/image redaction), `types/triage.ts`
   - `GET /api/health` — Liveness/readiness probe reporting service and AI provider initialization status
   - `POST /api/analyze` — Validates text/location/image (`<= 50 MB`, JPEG/PNG/WebP), runs schema-validated Gemini triage under an `8s` timeout (falling back deterministically on timeout/error), optionally enriches with nearby facilities (`5s` timeout), enforces deterministic critical escalation, and returns `{ analysis, initialHistory, aiHistory }`
   - `POST /api/chat` — Stateless contextual follow-up Q&A (`8s` timeout) using `aiHistory` + GPS coordinates
-- **Tests:** `vitest.config.ts` + `tests/` covering `backend/src/services/triageRules.ts`, Express routes via `supertest`, `services/geminiService.ts`, and React components via `@testing-library/react`.
+- **Tests:** `vitest.config.ts` + `tests/` covering `backend/src/services/triageRules.ts`, Express routes via `supertest`, `frontend/src/services/geminiService.ts`, and React components via `@testing-library/react`.
 - **Containerization:** Multi-stage `Dockerfile` (`node:20-alpine` builder + non-root `USER node` production image running `backend/dist/server.js`).
 
 ---
@@ -50,7 +50,7 @@ flowchart LR
 | Directory | Purpose | Current Status |
 |---|---|---|
 | `backend/` | Modular strict TypeScript Express backend, safety escalation engine, AI/Geo adapters | **Active** (`backend/src/` compiled to `backend/dist/`) |
-| `frontend/` | Modular React/Vite UI workspace | Scaffolded (root React files active; dedicated migration next) |
+| `frontend/` | Modular React/Vite UI, voice/image capture, deterministic emergency CTA banners | **Active** (`frontend/src/` built to `dist/`) |
 | `infra/k8s/` | Hardened Kubernetes manifests (`Deployment`, `Service`, `HPA`, `PDB`, `ConfigMap`) | **Empty placeholders — deferred** |
 | `docs/ADRs/` | Architecture Decision Records | Active |
 | `.agents/skills/` | Reusable AI agent governance skills (`repo-doc-sync`, `release-manager`, `k8s-deploy-guard`) | Active |

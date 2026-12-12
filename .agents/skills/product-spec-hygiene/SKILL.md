@@ -18,7 +18,7 @@ Keep `rapidresponseai` documentation crisp, scannable, and strictly aligned with
 | `docs/ADRs/NNN-*.md` | Point-in-time architectural & safety decisions (`Context / Decision / Consequences`) | `<= 100` lines |
 
 ## 2. Non-Negotiable Doc Rules
-1. **Zero Code-Dump Duplication:** Never paste full TypeScript types, Zod schemas, Dockerfiles, or GitHub Actions YAML into `docs/`. Link directly to canonical files (e.g., `backend/src/schemas/validation.ts`, `types.ts`, `.github/workflows/ci.yml`).
+1. **Zero Code-Dump Duplication:** Never paste full TypeScript types, Zod schemas, Dockerfiles, or GitHub Actions YAML into `docs/`. Link directly to canonical files (e.g., `backend/src/schemas/validation.ts`, `frontend/src/types.ts`, `.github/workflows/ci.yml`).
 2. **Truthful Status Only:** Reconcile `✅ Shipped` vs `🔜 Next` vs `🗓️ Planned` tables against actual code and `CHANGELOG.md` before every merge.
 3. **No Empty Template Clutter:** Do not commit placeholder `EVAL-XXX` or `DEC-XXX` stubs. Create an ADR only when a real decision is accepted.
 4. **Standard Naming Only:** Name all new skill directories, RFCs, ADRs, and reference docs in clear `kebab-case` (e.g., `rfc-template.md`, `005-modular-backend.md`)—never casual abbreviations or ad-hoc `UPPER_SNAKE_CASE` inside `references/`.

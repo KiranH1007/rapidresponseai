@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { startAnalysisChat } from '../../services/geminiService';
+import { startAnalysisChat } from '../../frontend/src/services/geminiService';
 
 describe('geminiService API client', () => {
   it('posts to /api/analyze, normalizes analysis, and streams /api/chat', async () => {

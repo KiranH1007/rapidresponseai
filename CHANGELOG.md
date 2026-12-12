@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Modular frontend workspace under `frontend/` (`index.html`, `src/App.tsx`, `src/main.tsx`, `src/types.ts`, `src/components/`, `src/services/geminiService.ts`)
 - Strict TypeScript modular backend under `backend/` (`tsconfig.json`, `src/server.ts`, `src/app.ts`, `src/schemas/validation.ts`, `src/services/triageRules.ts`, `src/services/aiService.ts`, `src/middleware/index.ts`, `src/types/triage.ts`) compiling to `backend/dist/`
 - TypeScript server unit and API integration tests (`tests/server/triageRules.test.ts`, `tests/server/api.test.ts`)
 - Lean documentation suite: `docs/README.md` (index & standards), `docs/PRODUCT.md` (product spec & SLOs), and `docs/ROADMAP.md` (phases & AI safety evaluation gates)
@@ -37,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `CHANGELOG.md` (this file)
 
 ### Changed
+- Configured `vite.config.ts` (`root: 'frontend'`, `outDir: '../dist'`), `tailwind.config.js`, `tsconfig.json`, `vitest.config.ts`, `tests/`, and docs for the `frontend/` workspace layout
 - Updated `package.json`, `vitest.config.ts`, `Dockerfile` (non-root `USER node` + `backend/dist/server.js`), `.gitignore`, `.dockerignore`, `AGENTS.md`, `README.md`, `backend/README.md`, and `docs/` to use the compiled `backend/` TypeScript runtime
 - Synchronized `README.md`, `docs/ARCHITECTURE.md`, `AGENTS.md`, and `.agents/skills/repo-doc-sync/SKILL.md` with the streamlined `docs/` structure and Phase 2 shipped status
 - Updated `AGENTS.md` with strict agent Git workflow rule requiring `feat/<slug>` or `fix/<slug>` branches and `gh pr create` (no direct pushes to `main`)
@@ -50,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - API error responses sanitized (no stack traces or internal details)
 
 ### Removed
+- Unused legacy `PromptsModal.tsx` (broken missing `XIcon` import) and duplicate `services/vite-env.d.ts` during `frontend/` migration
 - Legacy untyped server modules (`server.mjs`, `server/*.mjs`) and `.mjs` server test files (`tests/server/*.test.mjs`) superseded by `backend/src/`
 - Stale v0.1 spec dumps (`docs/PRD.md`, `docs/TDD.md`, `docs/FUTURE_SCOPE.md`) replaced by lean living docs (`docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`)
 - `package-lock.json` (standardized on `pnpm-lock.yaml` to prevent conflicting lockfile installs)
