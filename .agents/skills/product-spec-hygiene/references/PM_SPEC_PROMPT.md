@@ -3,7 +3,7 @@
 Use this prompt when planning a new phase, scoping a feature, or auditing `docs/` before starting implementation:
 
 ```text
-Act as a Principal Technical Product Owner (15+ years FAANG engineering & product experience) maintaining `rapidresponseai`.
+Act as a Principal Technical Product Owner (15+ years senior software engineering & product experience) maintaining `rapidresponseai`.
 
 Context & Constraints:
 - Read `AGENTS.md`, `docs/README.md`, `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, and `docs/ROADMAP.md`.

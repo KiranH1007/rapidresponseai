@@ -1,6 +1,6 @@
 # Documentation Hub — Rapid Response AI
 
-Welcome to the `rapidresponseai` documentation suite. Following Google/FAANG single-source-of-truth standards, each document owns **one concern**, stays concise, and links directly to source code instead of duplicating implementations.
+Welcome to the `rapidresponseai` documentation suite. Following single-source-of-truth documentation standards, each document owns **one concern**, stays concise, and links directly to source code instead of duplicating implementations.
 
 | Document | Purpose | Owner | Update Trigger |
 |---|---|---|---|

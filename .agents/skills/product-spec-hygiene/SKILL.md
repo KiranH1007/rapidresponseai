@@ -1,6 +1,6 @@
 ---
 name: product-spec-hygiene
-description: Maintain FAANG/Google-grade lean product specs, roadmaps, and RFCs in docs/ without spec bloat, stale status tables, or code-dump duplication. Use when scoping new phases, reviewing docs/ structure, or acting as a Technical Product Owner.
+description: Maintain lean, industry-standard product specs, roadmaps, and RFCs in docs/ without spec bloat, stale status tables, or code-dump duplication. Use when scoping new phases, reviewing docs/ structure, or acting as a Technical Product Owner.
 ---
 
 # Product & Technical Spec Hygiene
