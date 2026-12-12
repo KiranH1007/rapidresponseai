@@ -5,17 +5,42 @@
  * guidance whenever the LLM times out, errors, or returns malformed JSON.
  */
 
-import { aiAnalysisResponseSchema } from './validation.mjs';
+import { aiAnalysisResponseSchema } from '../schemas/validation.js';
+import type {
+    AiAnalysisPayload,
+    Coordinates,
+    ResourceType,
+    SeverityLevel,
+    TimeoutError,
+    TriageAnalysisPart,
+} from '../types/triage.js';
 
 export const DEFAULT_ANALYZE_TIMEOUT_MS = 8000;
 export const DEFAULT_GROUNDING_TIMEOUT_MS = 5000;
 export const DEFAULT_CHAT_TIMEOUT_MS = 8000;
 
+interface EmergencyNumberRegion {
+    number: string;
+    minLat: number;
+    maxLat: number;
+    minLng: number;
+    maxLng: number;
+}
+
+interface TriageRule {
+    pattern: RegExp;
+    severity: SeverityLevel;
+    resourceType: ResourceType;
+    summaryPrefix: string;
+    actionList: string[];
+    doNotDo: string[];
+}
+
 /**
  * Coarse regional bounding boxes for local emergency numbers.
  * Falls back to 112 (international GSM standard) outside matched boxes.
  */
-const EMERGENCY_NUMBER_REGIONS = [
+const EMERGENCY_NUMBER_REGIONS: EmergencyNumberRegion[] = [
     { number: '112', minLat: 6, maxLat: 36, minLng: 68, maxLng: 98 },       // India
     { number: '911', minLat: 24, maxLat: 72, minLng: -168, maxLng: -52 },   // US / Canada
     { number: '999', minLat: 49.5, maxLat: 61, minLng: -8.5, maxLng: 2 },   // UK
@@ -25,7 +50,7 @@ const EMERGENCY_NUMBER_REGIONS = [
 /**
  * Deterministic triage rule table ordered from highest to lowest hazard risk.
  */
-const TRIAGE_RULES = [
+const TRIAGE_RULES: TriageRule[] = [
     {
         pattern: /\b(fire|smoke|burn|flame|explosion|gas leak|chemical)\b/i,
         severity: 'Critical',
@@ -98,12 +123,12 @@ const TRIAGE_RULES = [
  * Resolves the primary local emergency telephone number from coordinates.
  *
  * Args:
- *     location ({ latitude: number, longitude: number }): Incident coordinates.
+ *     location (Coordinates | null | undefined): Incident coordinates.
  *
  * Returns:
  *     string: Local emergency number (e.g., '112', '911', '999', '000').
  */
-export function resolveEmergencyNumber(location) {
+export function resolveEmergencyNumber(location?: Coordinates | null): string {
     if (!location) return '112';
     const { latitude, longitude } = location;
     const match = EMERGENCY_NUMBER_REGIONS.find(
@@ -124,13 +149,17 @@ export function resolveEmergencyNumber(location) {
  *     Promise<T>: Resolves with the operation result or rejects on timeout.
  *
  * Raises:
- *     Error: With `code = 'ETIMEDOUT'` when the deadline expires.
+ *     TimeoutError: With `code = 'ETIMEDOUT'` when the deadline expires.
  */
-export async function withTimeout(promise, timeoutMs, label = 'Operation') {
-    let timerId;
-    const timeoutPromise = new Promise((_, reject) => {
+export async function withTimeout<T>(
+    promise: Promise<T>,
+    timeoutMs: number,
+    label = 'Operation'
+): Promise<T> {
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
         timerId = setTimeout(() => {
-            const err = new Error(`${label} timed out after ${timeoutMs}ms`);
+            const err = new Error(`${label} timed out after ${timeoutMs}ms`) as TimeoutError;
             err.code = 'ETIMEDOUT';
             reject(err);
         }, timeoutMs);
@@ -139,7 +168,9 @@ export async function withTimeout(promise, timeoutMs, label = 'Operation') {
     try {
         return await Promise.race([promise, timeoutPromise]);
     } finally {
-        clearTimeout(timerId);
+        if (timerId !== undefined) {
+            clearTimeout(timerId);
+        }
     }
 }
 
@@ -147,15 +178,15 @@ export async function withTimeout(promise, timeoutMs, label = 'Operation') {
  * Parses raw LLM text into a validated triage analysis object.
  *
  * Args:
- *     rawText (string): Raw text returned by the LLM.
+ *     rawText (string | undefined): Raw text returned by the LLM.
  *
  * Returns:
- *     object: Schema-validated analysis payload.
+ *     AiAnalysisPayload: Schema-validated analysis payload.
  *
  * Raises:
  *     Error: If JSON parsing fails or Zod schema validation fails.
  */
-export function parseAndValidateAiAnalysis(rawText) {
+export function parseAndValidateAiAnalysis(rawText?: string): AiAnalysisPayload {
     if (typeof rawText !== 'string' || !rawText.trim()) {
         throw new Error('AI returned an empty response');
     }
@@ -166,7 +197,7 @@ export function parseAndValidateAiAnalysis(rawText) {
         .replace(/^```(?:json)?\s*/i, '')
         .replace(/\s*```$/, '');
 
-    let parsed;
+    let parsed: unknown;
     try {
         parsed = JSON.parse(cleaned);
     } catch {
@@ -186,12 +217,20 @@ export function parseAndValidateAiAnalysis(rawText) {
  * Generates deterministic, safety-first emergency guidance when AI is unavailable.
  *
  * Args:
- *     params ({ description: string, location: object, reason?: string }): Fallback context.
+ *     params ({ description?: string, location?: Coordinates | null, reason?: string }): Fallback context.
  *
  * Returns:
- *     object: Structured triage result compatible with AnalysisResult.
+ *     TriageAnalysisPart: Structured triage result compatible with AnalysisResult.
  */
-export function buildDeterministicFallback({ description = '', location, reason = 'AI service unavailable' }) {
+export function buildDeterministicFallback({
+    description = '',
+    location,
+    reason = 'AI service unavailable',
+}: {
+    description?: string;
+    location?: Coordinates | null;
+    reason?: string;
+}): TriageAnalysisPart {
     const emergencyNumber = resolveEmergencyNumber(location);
     const matched = TRIAGE_RULES.find((rule) => rule.pattern.test(description));
 
@@ -234,12 +273,18 @@ export function buildDeterministicFallback({ description = '', location, reason 
  * in the incident description, even if an LLM returned a lower severity tier.
  *
  * Args:
- *     params ({ description: string, analysisPart: object }): Description and parsed AI output.
+ *     params ({ description?: string, analysisPart: AiAnalysisPayload }): Description and parsed AI output.
  *
  * Returns:
- *     object: Analysis payload guaranteed not to under-classify critical hazards.
+ *     AiAnalysisPayload: Analysis payload guaranteed not to under-classify critical hazards.
  */
-export function applyDeterministicEscalation({ description = '', analysisPart }) {
+export function applyDeterministicEscalation({
+    description = '',
+    analysisPart,
+}: {
+    description?: string;
+    analysisPart: AiAnalysisPayload;
+}): AiAnalysisPayload {
     const criticalRule = TRIAGE_RULES.find(
         (rule) => rule.severity === 'Critical' && rule.pattern.test(description)
     );

@@ -1,16 +1,21 @@
 /**
  * Express Middleware Stack
- * 
+ *
  * FR-603: Structured JSON logging (Pino)
  * FR-604: Correlation ID per request
  * FR-602: Rate limiting
  * FR-605: Global error handler
  */
 
-import { randomUUID } from 'crypto';
-import pino from 'pino';
-import pinoHttp from 'pino-http';
+import { randomUUID } from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
 import rateLimit from 'express-rate-limit';
+import pino from 'pino';
+import { pinoHttp } from 'pino-http';
+
+export interface RequestWithCorrelation extends Request {
+    correlationId?: string;
+}
 
 // ─── Logger (FR-603) ─────────────────────────────────────────────────────────
 
@@ -31,7 +36,7 @@ export const logger = pino({
     ...(process.env.NODE_ENV !== 'production' && {
         transport: {
             target: 'pino/file',
-            options: { destination: 1 }  // stdout
+            options: { destination: 1 }, // stdout
         },
     }),
 });
@@ -42,12 +47,17 @@ export const logger = pino({
  * Attaches or forwards an `x-request-id` correlation ID on every request/response.
  *
  * Args:
- *     req (import('express').Request): Incoming Express request.
- *     res (import('express').Response): Outgoing Express response.
- *     next (import('express').NextFunction): Express continuation callback.
+ *     req (RequestWithCorrelation): Incoming Express request.
+ *     res (Response): Outgoing Express response.
+ *     next (NextFunction): Express continuation callback.
  */
-export function correlationId(req, res, next) {
-    const id = req.headers['x-request-id'] || randomUUID();
+export function correlationId(
+    req: RequestWithCorrelation,
+    res: Response,
+    next: NextFunction
+): void {
+    const headerValue = req.headers['x-request-id'];
+    const id = Array.isArray(headerValue) ? headerValue[0] : headerValue || randomUUID();
     req.correlationId = id;
     res.setHeader('x-request-id', id);
     next();
@@ -57,8 +67,8 @@ export function correlationId(req, res, next) {
 
 export const requestLogger = pinoHttp({
     logger,
-    genReqId: (req) => req.correlationId || randomUUID(),
-    customLogLevel: (req, res, err) => {
+    genReqId: (req) => (req as unknown as RequestWithCorrelation).correlationId || randomUUID(),
+    customLogLevel: (_req, res, err) => {
         if (res.statusCode >= 500 || err) return 'error';
         if (res.statusCode >= 400) return 'warn';
         return 'info';
@@ -67,7 +77,7 @@ export const requestLogger = pinoHttp({
         req: (req) => ({
             method: req.method,
             url: req.url,
-            correlationId: req.raw?.correlationId,
+            correlationId: (req.raw as RequestWithCorrelation | undefined)?.correlationId,
         }),
         res: (res) => ({
             statusCode: res.statusCode,
@@ -82,15 +92,14 @@ export const requestLogger = pinoHttp({
 // ─── Rate Limiter (FR-602) ──────────────────────────────────────────────────
 
 export const apiRateLimiter = rateLimit({
-    windowMs: 60 * 1000,  // 1 minute window
-    max: parseInt(process.env.RATE_LIMIT_MAX || '30', 10),  // 30 requests/minute/IP (PRD default)
-    standardHeaders: true,  // Return rate limit info in `RateLimit-*` headers
+    windowMs: 60 * 1000, // 1 minute window
+    max: Number.parseInt(process.env.RATE_LIMIT_MAX || '30', 10), // 30 requests/minute/IP
+    standardHeaders: true,
     legacyHeaders: false,
     message: {
         error: 'Too many requests. Please wait a moment and try again.',
     },
-    // Return Retry-After header (PRD edge case requirement)
-    handler: (req, res) => {
+    handler: (_req, res) => {
         res.status(429).json({
             error: 'Too many requests. Please wait a moment and try again.',
         });
@@ -99,20 +108,26 @@ export const apiRateLimiter = rateLimit({
 
 // ─── Global Error Handler (FR-605) ──────────────────────────────────────────
 
+interface HttpError extends Error {
+    type?: string;
+}
+
 /**
  * Catches unhandled exceptions and returns sanitized JSON error responses.
  *
  * Args:
- *     err (Error & { type?: string }): Thrown error or middleware rejection.
- *     req (import('express').Request): Express request carrying `correlationId`.
- *     res (import('express').Response): Express response handle.
- *     _next (import('express').NextFunction): Unused Express next callback.
- *
- * Returns:
- *     import('express').Response | void: Sanitized 4xx/5xx JSON error response.
+ *     err (HttpError): Thrown error or middleware rejection.
+ *     req (RequestWithCorrelation): Express request carrying `correlationId`.
+ *     res (Response): Express response handle.
+ *     _next (NextFunction): Unused Express next callback.
  */
-export function globalErrorHandler(err, req, res, _next) {
-    const correlationId = req.correlationId || 'unknown';
+export function globalErrorHandler(
+    err: HttpError,
+    req: RequestWithCorrelation,
+    res: Response,
+    _next: NextFunction
+): void {
+    const reqCorrelationId = req.correlationId || 'unknown';
 
     // Log the full error internally (for debugging)
     logger.error({
@@ -121,33 +136,33 @@ export function globalErrorHandler(err, req, res, _next) {
             stack: err.stack,
             name: err.name,
         },
-        correlationId,
+        correlationId: reqCorrelationId,
         method: req.method,
         url: req.url,
     }, 'Unhandled error');
 
-    // CORS error
     if (err.message === 'Not allowed by CORS') {
-        return res.status(403).json({ error: 'Origin not allowed' });
+        res.status(403).json({ error: 'Origin not allowed' });
+        return;
     }
 
-    // Payload too large (FR edge case: >50MB image)
+    // Payload too large (>50 MB image)
     if (err.type === 'entity.too.large') {
-        return res.status(413).json({
+        res.status(413).json({
             error: 'Payload too large. Image must be under 50 MB.',
         });
+        return;
     }
 
-    // JSON parse error in request body
     if (err.type === 'entity.parse.failed') {
-        return res.status(400).json({
+        res.status(400).json({
             error: 'Invalid JSON in request body.',
         });
+        return;
     }
 
-    // Default: sanitized 500 response
     res.status(500).json({
         error: 'An internal error occurred. Please try again.',
-        correlationId,
+        correlationId: reqCorrelationId,
     });
 }

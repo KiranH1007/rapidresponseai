@@ -13,42 +13,109 @@ import {
     DEFAULT_GROUNDING_TIMEOUT_MS,
     parseAndValidateAiAnalysis,
     withTimeout,
-} from './triageRules.mjs';
+} from './triageRules.js';
+import type {
+    AIProvider,
+    AiAnalysisPayload,
+    ChatHistoryEntry,
+    ChatSession,
+    Coordinates,
+    ImageInput,
+    NearbyResource,
+    ResourceType,
+} from '../types/triage.js';
 
 // ─── Response Schema (shared across all providers) ────────────────────────────
 
-const SEVERITY_LEVELS = ['Critical', 'Severe', 'Moderate', 'Minor'];
-const RESOURCE_TYPES = ['Hospital', 'Fire_Rescue', 'Police', 'Ambulance'];
+export const SEVERITY_LEVELS = ['Critical', 'Severe', 'Moderate', 'Minor'] as const;
+export const RESOURCE_TYPES = ['Hospital', 'Fire_Rescue', 'Police', 'Ambulance'] as const;
+
+interface GroundingChunk {
+    maps?: {
+        uri?: string;
+        title?: string;
+    };
+}
+
+interface GeminiClientLike {
+    models: {
+        generateContent(params: unknown): Promise<{
+            text?: string;
+            candidates?: Array<{
+                groundingMetadata?: {
+                    groundingChunks?: GroundingChunk[];
+                };
+            }>;
+        }>;
+    };
+    chats: {
+        create(params: unknown): ChatSession;
+    };
+}
+
+export interface GeminiProviderOptions {
+    aiClient?: GeminiClientLike;
+    analyzeTimeoutMs?: number;
+    groundingTimeoutMs?: number;
+}
+
+export interface AIServiceConfig extends GeminiProviderOptions {
+    provider?: string;
+    apiKey?: string;
+    model?: string;
+}
 
 // ─── Gemini Provider Implementation ──────────────────────────────────────────
 
-export class GeminiProvider {
+export class GeminiProvider implements AIProvider {
+    private readonly ai: GeminiClientLike;
+    private readonly model: string;
+    public readonly name: string;
+    private readonly analyzeTimeoutMs: number;
+    private readonly groundingTimeoutMs: number;
+
     /**
      * Initializes the Gemini AI provider.
      *
      * Args:
-     *     apiKey (string): Gemini API key.
+     *     apiKey (string | undefined): Gemini API key.
      *     modelName (string): Gemini model identifier.
-     *     options (object): Optional client override and timeout settings.
+     *     options (GeminiProviderOptions): Optional client override and timeout settings.
      */
-    constructor(apiKey, modelName = 'gemini-2.5-flash', options = {}) {
-        this.ai = options.aiClient || new GoogleGenAI({ apiKey });
+    constructor(
+        apiKey?: string,
+        modelName = 'gemini-2.5-flash',
+        options: GeminiProviderOptions = {}
+    ) {
+        this.ai = options.aiClient || (new GoogleGenAI({ apiKey }) as unknown as GeminiClientLike);
         this.model = modelName;
         this.name = `Gemini (${modelName})`;
-        this.analyzeTimeoutMs = options.analyzeTimeoutMs ?? Number(process.env.AI_ANALYZE_TIMEOUT_MS || DEFAULT_ANALYZE_TIMEOUT_MS);
-        this.groundingTimeoutMs = options.groundingTimeoutMs ?? Number(process.env.AI_GROUNDING_TIMEOUT_MS || DEFAULT_GROUNDING_TIMEOUT_MS);
+        this.analyzeTimeoutMs =
+            options.analyzeTimeoutMs ??
+            Number(process.env.AI_ANALYZE_TIMEOUT_MS || DEFAULT_ANALYZE_TIMEOUT_MS);
+        this.groundingTimeoutMs =
+            options.groundingTimeoutMs ??
+            Number(process.env.AI_GROUNDING_TIMEOUT_MS || DEFAULT_GROUNDING_TIMEOUT_MS);
     }
 
     /**
      * Runs multimodal emergency triage analysis under a strict timeout and Zod schema.
      *
      * Args:
-     *     params ({ description: string, location: object, imagePart?: object }): Triage inputs.
+     *     params ({ description: string, location: Coordinates, imagePart?: ImageInput | null }): Triage inputs.
      *
      * Returns:
-     *     Promise<object>: Validated severity, summary, actionList, doNotDo, resourceType.
+     *     Promise<AiAnalysisPayload>: Validated severity, summary, actionList, doNotDo, resourceType.
      */
-    async analyzeEmergency({ description, location, imagePart }) {
+    async analyzeEmergency({
+        description,
+        location,
+        imagePart,
+    }: {
+        description: string;
+        location: Coordinates;
+        imagePart?: ImageInput | null;
+    }): Promise<AiAnalysisPayload> {
         const systemInstruction = `You are a highly efficient and concise **Emergency Triage and Incident Analyst**.
         Your job is to rapidly assess an emergency scenario based on the user's description, any provided images, and location.
         You must classify the severity, provide a brief summary suitable for first responders, list 3-5 immediate actionable steps in actionList,
@@ -58,22 +125,24 @@ export class GeminiProvider {
         Always consider the local context (country, region) when providing emergency guidance.
         Frame all advice as informational guidance, not medical diagnosis.`;
 
-        const userMessageParts = [
-            { text: `Analyze the following accident scene and return a JSON object with your assessment. Do not add any other text outside the JSON. Description: ${description}. Location: Latitude ${location.latitude}, Longitude ${location.longitude}.` },
+        const userMessageParts: Array<{ text: string } | ImageInput> = [
+            {
+                text: `Analyze the following accident scene and return a JSON object with your assessment. Do not add any other text outside the JSON. Description: ${description}. Location: Latitude ${location.latitude}, Longitude ${location.longitude}.`,
+            },
         ];
 
-        if (imagePart && imagePart.inlineData) {
+        if (imagePart?.inlineData) {
             userMessageParts.push(imagePart);
         }
 
         const responseSchema = {
             type: Type.OBJECT,
             properties: {
-                severity: { type: Type.STRING, enum: SEVERITY_LEVELS },
+                severity: { type: Type.STRING, enum: [...SEVERITY_LEVELS] },
                 summary: { type: Type.STRING },
                 actionList: { type: Type.ARRAY, items: { type: Type.STRING } },
                 doNotDo: { type: Type.ARRAY, items: { type: Type.STRING } },
-                resourceType: { type: Type.STRING, enum: RESOURCE_TYPES },
+                resourceType: { type: Type.STRING, enum: [...RESOURCE_TYPES] },
             },
             required: ['severity', 'summary', 'actionList', 'doNotDo', 'resourceType'],
         };
@@ -99,13 +168,19 @@ export class GeminiProvider {
      * Queries Google Maps grounding for nearby emergency facilities under a strict timeout.
      *
      * Args:
-     *     params ({ resourceType: string, location: object }): Target facility type and coordinates.
+     *     params ({ resourceType: ResourceType, location: Coordinates }): Target facility type and coordinates.
      *
      * Returns:
-     *     Promise<Array<{ title: string, uri: string }>>: Nearby facility links.
+     *     Promise<NearbyResource[]>: Nearby facility links.
      */
-    async discoverNearbyResources({ resourceType, location }) {
-        let resourceQuery = resourceType;
+    async discoverNearbyResources({
+        resourceType,
+        location,
+    }: {
+        resourceType: ResourceType;
+        location: Coordinates;
+    }): Promise<NearbyResource[]> {
+        let resourceQuery: string = resourceType;
         if (resourceQuery === 'Fire_Rescue') resourceQuery = 'Fire Stations';
         if (resourceQuery === 'Ambulance') resourceQuery = 'Hospitals';
 
@@ -131,8 +206,10 @@ export class GeminiProvider {
 
         const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
         return groundingChunks
-            .filter(chunk => chunk.maps?.uri && chunk.maps?.title)
-            .map(chunk => ({
+            .filter((chunk): chunk is { maps: { uri: string; title: string } } =>
+                Boolean(chunk.maps?.uri && chunk.maps?.title)
+            )
+            .map((chunk) => ({
                 title: chunk.maps.title,
                 uri: chunk.maps.uri,
             }));
@@ -142,12 +219,18 @@ export class GeminiProvider {
      * Creates a stateful follow-up chat session anchored to the user's coordinates.
      *
      * Args:
-     *     params ({ history: Array<object>, location: object }): Prior turns and coordinates.
+     *     params ({ history: ChatHistoryEntry[], location: Coordinates }): Prior turns and coordinates.
      *
      * Returns:
-     *     object: Chat session handle supporting `sendMessage` and `getHistory`.
+     *     ChatSession: Chat session handle supporting `sendMessage` and `getHistory`.
      */
-    createChatSession({ history, location }) {
+    createChatSession({
+        history,
+        location,
+    }: {
+        history: ChatHistoryEntry[];
+        location: Coordinates;
+    }): ChatSession {
         const chatSystemInstruction = `You are a helpful and knowledgeable **Emergency Response Assistant**.
         The user's location is: Latitude ${location.latitude}, Longitude ${location.longitude}.
         Answer questions conversationally and provide the correct local emergency number based on coordinates.
@@ -169,15 +252,15 @@ export class GeminiProvider {
  * Creates the configured AI service provider.
  *
  * Args:
- *     config (object): Optional provider, apiKey, model, and client overrides.
+ *     config (AIServiceConfig): Optional provider, apiKey, model, and client overrides.
  *
  * Returns:
- *     GeminiProvider: Configured AI provider instance.
+ *     AIProvider: Configured AI provider instance.
  *
  * Raises:
  *     Error: When provider credentials are missing or provider name is unsupported.
  */
-export function createAIService(config = {}) {
+export function createAIService(config: AIServiceConfig = {}): AIProvider {
     const provider = config.provider || process.env.AI_PROVIDER || 'gemini';
     const apiKey = config.apiKey || process.env.GEMINI_API_KEY;
 
@@ -192,5 +275,3 @@ export function createAIService(config = {}) {
             throw new Error(`Unknown AI provider: ${provider}. Supported: gemini`);
     }
 }
-
-export { SEVERITY_LEVELS, RESOURCE_TYPES };

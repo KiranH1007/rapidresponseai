@@ -25,13 +25,14 @@ Rapid Response AI converts high-stress emergency inputs—**text, voice dictatio
 | Domain | Capability | Status | Canonical Code |
 |---|---|---|---|
 | **Input Capture** | Free-text description (`10–5,000` chars), Web Speech dictation, quick-select scenario tags | ✅ Shipped | [`components/EmergencyForm.tsx`](../components/EmergencyForm.tsx) |
-| **Image & Geo** | Drag-and-drop/picker JPEG/PNG/WebP (`<= 50 MB`), browser GPS + manual lat/lng & Demo GPS | ✅ Shipped | [`server/validation.mjs`](../server/validation.mjs) |
-| **AI Triage** | 4-tier severity (`Critical`/`Severe`/`Moderate`/`Minor`), summary, action steps, `whatNotToDo`, `resourceType` | ✅ Shipped | [`server/aiService.mjs`](../server/aiService.mjs) |
-| **Safety Engine** | Deterministic critical-keyword escalation, country emergency number resolution, timeout fallback | ✅ Shipped | [`server/triageRules.mjs`](../server/triageRules.mjs) |
-| **Geo Grounding** | Nearby emergency facilities via Google Maps grounding with non-blocking `5s` timeout fallback | ✅ Shipped | [`server/app.mjs`](../server/app.mjs) |
+| **Image & Geo** | Drag-and-drop/picker JPEG/PNG/WebP (`<= 50 MB`), browser GPS + manual lat/lng & Demo GPS | ✅ Shipped | [`backend/src/schemas/validation.ts`](../backend/src/schemas/validation.ts) |
+| **AI Triage** | 4-tier severity (`Critical`/`Severe`/`Moderate`/`Minor`), summary, action steps, `whatNotToDo`, `resourceType` | ✅ Shipped | [`backend/src/services/aiService.ts`](../backend/src/services/aiService.ts) |
+| **Safety Engine** | Deterministic critical-keyword escalation, country emergency number resolution, timeout fallback | ✅ Shipped | [`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts) |
+| **Geo Grounding** | Nearby emergency facilities via Google Maps grounding with non-blocking `5s` timeout fallback | ✅ Shipped | [`backend/src/app.ts`](../backend/src/app.ts) |
 | **Follow-Up Chat** | Contextual, location-aware natural-language Q&A preserving initial incident history | ✅ Shipped | [`components/FollowUpChat.tsx`](../components/FollowUpChat.tsx) |
-| **Security & Ops** | Helmet headers, restricted CORS, `30 req/min/IP` rate limit, Pino PII redaction, `/api/health` | ✅ Shipped | [`server/middleware.mjs`](../server/middleware.mjs) |
-| **Modular Runtime** | Migrate root runtime into `backend/` & `frontend/` TypeScript packages | 🔲 Phase 3 | [`docs/ROADMAP.md`](./ROADMAP.md) |
+| **Security & Ops** | Helmet headers, restricted CORS, `30 req/min/IP` rate limit, Pino PII redaction, `/api/health` | ✅ Shipped | [`backend/src/middleware/index.ts`](../backend/src/middleware/index.ts) |
+| **Backend TS** | Strict TypeScript modular backend (`backend/src/` -> `backend/dist/`) | ✅ Shipped | [`backend/README.md`](../backend/README.md) |
+| **Frontend Modular** | Migrate root React UI into `frontend/` workspace | 🔲 Next | [`docs/ROADMAP.md`](./ROADMAP.md) |
 | **Eval Harness** | Automated labeled safety evaluation suite & multi-provider AI failover | 🔲 Phase 3–4 | [`docs/ROADMAP.md`](./ROADMAP.md) |
 
 ---
@@ -49,7 +50,7 @@ Rapid Response AI converts high-stress emergency inputs—**text, voice dictatio
 
 | Metric | Target | Enforcement / Guardrail |
 |---|---|---|
-| **Triage Timeout Ceiling** | `< 5,000 ms` P95 target; `8,000 ms` hard AI cap | Deterministic fallback returns actionable guidance on timeout ([`server/triageRules.mjs`](../server/triageRules.mjs)) |
+| **Triage Timeout Ceiling** | `< 5,000 ms` P95 target; `8,000 ms` hard AI cap | Deterministic fallback returns actionable guidance on timeout ([`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts)) |
 | **Grounding Timeout Ceiling** | `5,000 ms` non-blocking cap | Triage still succeeds with empty `nearbyResources` if Maps fails |
 | **Chat Timeout Ceiling** | `< 2,000 ms` initial response target; `8,000 ms` hard cap | Graceful retry prompt without losing chat history |
 | **Critical Escalation Recall** | `100%` on explicit critical trauma/cardiac/fire keywords | Pre- and post-AI deterministic rule checks ([ADR-002](./ADRs/002-deterministic-safety-escalation.md)) |

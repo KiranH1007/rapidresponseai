@@ -38,14 +38,15 @@
     "vitest": "^4.1.0"
   },
   "scripts": {
-    "dev": "concurrently \"vite\" \"node server.mjs\"",
-    "build": "tsc && vite build",
-    "typecheck": "tsc --noEmit",
+    "dev": "tsc -p backend/tsconfig.json && concurrently \"vite\" \"tsc -p backend/tsconfig.json --watch\" \"node --watch backend/dist/server.js\"",
+    "build": "tsc && vite build && tsc -p backend/tsconfig.json",
+    "build:backend": "tsc -p backend/tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc -p backend/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "preview": "vite preview",
     "start": "serve -s dist -l tcp://0.0.0.0:3001",
-    "server": "node server.mjs"
+    "server": "tsc -p backend/tsconfig.json && node backend/dist/server.js"
   }
 }

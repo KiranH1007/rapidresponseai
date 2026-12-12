@@ -1,0 +1,308 @@
+/**
+ * Rapid Response AI — Express Application Factory
+ *
+ * Builds the configured Express application cleanly separated from network
+ * binding so integration tests can exercise routes in-process via Supertest.
+ */
+
+import cors from 'cors';
+import express, { type Express, type NextFunction, type Response } from 'express';
+import helmet from 'helmet';
+import {
+    apiRateLimiter,
+    correlationId,
+    globalErrorHandler,
+    logger as defaultLogger,
+    requestLogger,
+    type RequestWithCorrelation,
+} from './middleware/index.js';
+import {
+    analyzeRequestSchema,
+    chatRequestSchema,
+    validateRequest,
+    type AnalyzeRequestBody,
+    type ChatRequestBody,
+} from './schemas/validation.js';
+import {
+    applyDeterministicEscalation,
+    buildDeterministicFallback,
+    DEFAULT_CHAT_TIMEOUT_MS,
+    resolveEmergencyNumber,
+    withTimeout,
+} from './services/triageRules.js';
+import type {
+    AnalysisResult,
+    CreateAppOptions,
+    NearbyResource,
+    TriageAnalysisPart,
+} from './types/triage.js';
+
+/**
+ * Builds and configures the Express application instance.
+ *
+ * Args:
+ *     options (CreateAppOptions): Dependency overrides (`aiService`, `logger`, `enableRateLimit`, `chatTimeoutMs`).
+ *
+ * Returns:
+ *     Express: Configured Express application.
+ */
+export function createApp(options: CreateAppOptions = {}): Express {
+    const {
+        aiService = null,
+        logger = defaultLogger,
+        enableRateLimit = true,
+        chatTimeoutMs = Number(process.env.AI_CHAT_TIMEOUT_MS || DEFAULT_CHAT_TIMEOUT_MS),
+    } = options;
+
+    const app = express();
+
+    // ─── Security (Section 15.2) ────────────────────────────────────────────
+    app.use(helmet());
+
+    // ─── Body Parser ────────────────────────────────────────────────────────
+    // Cap payload at 50 MB to reject oversized camera RAW uploads before base64 decoding.
+    app.use(express.json({ limit: '50mb' }));
+
+    // ─── CORS — restricted to known origins ─────────────────────────────────
+    const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3001')
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean);
+
+    app.use(cors({
+        origin: (origin, callback) => {
+            if (!origin || allowedOrigins.includes(origin)) {
+                callback(null, true);
+            } else {
+                callback(new Error('Not allowed by CORS'));
+            }
+        },
+    }));
+
+    // ─── Correlation ID + Request Logging ───────────────────────────────────
+    app.use(correlationId);
+    app.use(requestLogger);
+
+    // ─── Rate Limiting ──────────────────────────────────────────────────────
+    if (enableRateLimit) {
+        app.use('/api/analyze', apiRateLimiter);
+        app.use('/api/chat', apiRateLimiter);
+    }
+
+    // ─── Health Check (FR-600) ──────────────────────────────────────────────
+    app.get('/api/health', (_req, res: Response) => {
+        res.json({
+            status: aiService ? 'healthy' : 'degraded',
+            version: '1.2.0',
+            timestamp: new Date().toISOString(),
+            uptime: process.uptime(),
+            dependencies: {
+                ai: {
+                    status: aiService ? 'connected' : 'error',
+                    provider: aiService?.name || 'not initialized',
+                },
+            },
+        });
+    });
+
+    // ─── POST /api/analyze ──────────────────────────────────────────────────
+    app.post(
+        '/api/analyze',
+        validateRequest(analyzeRequestSchema),
+        async (req: RequestWithCorrelation, res: Response, next: NextFunction) => {
+            const startTime = Date.now();
+
+            try {
+                const { description, location, image } = req.body as AnalyzeRequestBody;
+                const emergencyNumber = resolveEmergencyNumber(location);
+
+                // Log non-PII operational metadata only (never raw description, image, or exact GPS)
+                logger.info({
+                    correlationId: req.correlationId,
+                    action: 'analyze_start',
+                    hasImage: Boolean(image),
+                    hasLocation: true,
+                    descriptionLength: description.length,
+                }, 'Starting emergency analysis');
+
+                let analysisPart: TriageAnalysisPart;
+                if (!aiService) {
+                    analysisPart = buildDeterministicFallback({
+                        description,
+                        location,
+                        reason: 'AI service not initialized',
+                    });
+                    logger.warn({
+                        correlationId: req.correlationId,
+                        action: 'analyze_fallback',
+                        reason: 'ai_not_initialized',
+                        severity: analysisPart.severity,
+                    }, 'Using deterministic fallback because AI service is unavailable');
+                } else {
+                    try {
+                        const aiResult = await aiService.analyzeEmergency({
+                            description,
+                            location,
+                            imagePart: image,
+                        });
+                        const escalated = applyDeterministicEscalation({
+                            description,
+                            analysisPart: aiResult,
+                        });
+                        analysisPart = {
+                            ...escalated,
+                            emergencyNumber,
+                            isFallback: false,
+                        };
+                    } catch (aiError) {
+                        const err = aiError as Error & { code?: string };
+                        const reason = err.code === 'ETIMEDOUT'
+                            ? 'AI timeout'
+                            : 'AI validation or provider error';
+                        logger.warn({
+                            correlationId: req.correlationId,
+                            err: err.message,
+                            action: 'analyze_fallback',
+                            reason,
+                            latencyMs: Date.now() - startTime,
+                        }, 'AI analysis failed — applying deterministic safety fallback');
+
+                        analysisPart = buildDeterministicFallback({
+                            description,
+                            location,
+                            reason,
+                        });
+                    }
+                }
+
+                // Geospatial resource discovery (non-fatal if grounding times out or fails)
+                let nearbyResources: NearbyResource[] = [];
+                if (aiService && typeof aiService.discoverNearbyResources === 'function') {
+                    try {
+                        nearbyResources = await aiService.discoverNearbyResources({
+                            resourceType: analysisPart.resourceType,
+                            location,
+                        });
+                    } catch (groundingError) {
+                        const err = groundingError as Error;
+                        logger.warn({
+                            correlationId: req.correlationId,
+                            err: err.message,
+                            action: 'grounding_failed',
+                        }, 'Resource discovery failed — returning empty resources');
+                    }
+                }
+
+                const finalResult: AnalysisResult = {
+                    severity: analysisPart.severity,
+                    summary: analysisPart.summary,
+                    actionList: analysisPart.actionList,
+                    doNotDo: analysisPart.doNotDo,
+                    resourceType: analysisPart.resourceType,
+                    emergencyNumber: analysisPart.emergencyNumber || emergencyNumber,
+                    nearbyResources,
+                    isFallback: Boolean(analysisPart.isFallback),
+                    ...(analysisPart.fallbackReason ? { fallbackReason: analysisPart.fallbackReason } : {}),
+                };
+
+                const initialHistory = [
+                    { role: 'user', text: 'Submitted an emergency report.' },
+                    {
+                        role: 'model',
+                        text: finalResult.isFallback
+                            ? `Offline safety guidance generated. Call ${finalResult.emergencyNumber} immediately if anyone is in immediate danger.`
+                            : 'Analysis complete. You can now ask follow-up questions.',
+                    },
+                ];
+
+                const aiHistory = [
+                    { role: 'user', parts: [{ text: `Analyzed accident scene. Description: ${description}` }] },
+                    {
+                        role: 'model',
+                        parts: [{
+                            text: `Initial analysis complete. Severity: ${finalResult.severity}. The incident location is at Latitude ${location.latitude}, Longitude ${location.longitude}.`,
+                        }],
+                    },
+                ];
+
+                const latencyMs = Date.now() - startTime;
+                logger.info({
+                    correlationId: req.correlationId,
+                    action: 'analyze_complete',
+                    severity: finalResult.severity,
+                    resourceType: finalResult.resourceType,
+                    isFallback: finalResult.isFallback,
+                    nearbyResourceCount: nearbyResources.length,
+                    latencyMs,
+                }, `Analysis complete in ${latencyMs}ms — Severity: ${finalResult.severity}`);
+
+                res.json({ analysis: finalResult, initialHistory, aiHistory });
+            } catch (error) {
+                next(error);
+            }
+        }
+    );
+
+    // ─── POST /api/chat ─────────────────────────────────────────────────────
+    app.post(
+        '/api/chat',
+        validateRequest(chatRequestSchema),
+        async (req: RequestWithCorrelation, res: Response, next: NextFunction) => {
+            const startTime = Date.now();
+
+            try {
+                if (!aiService) {
+                    res.status(503).json({
+                        error: 'AI service is not available. Please call local emergency services directly if urgent.',
+                    });
+                    return;
+                }
+
+                const { message, aiHistory, location } = req.body as ChatRequestBody;
+
+                logger.info({
+                    correlationId: req.correlationId,
+                    action: 'chat_start',
+                    messageLength: message.length,
+                    historyLength: aiHistory.length,
+                }, 'Processing chat message');
+
+                const chat = aiService.createChatSession({
+                    history: aiHistory,
+                    location,
+                });
+
+                const chatResponse = await withTimeout(
+                    chat.sendMessage({ message }),
+                    chatTimeoutMs,
+                    'AI follow-up chat'
+                );
+                const updatedHistory = await chat.getHistory();
+
+                const latencyMs = Date.now() - startTime;
+                logger.info({
+                    correlationId: req.correlationId,
+                    action: 'chat_complete',
+                    responseLength: chatResponse.text?.length || 0,
+                    latencyMs,
+                }, `Chat response in ${latencyMs}ms`);
+
+                res.json({ text: chatResponse.text, aiHistory: updatedHistory });
+            } catch (error) {
+                const err = error as Error & { code?: string };
+                if (err.code === 'ETIMEDOUT') {
+                    res.status(504).json({
+                        error: 'Follow-up chat timed out. If this is a life-threatening emergency, call emergency services immediately.',
+                    });
+                    return;
+                }
+                next(error);
+            }
+        }
+    );
+
+    // ─── Global Error Handler — must be LAST middleware ──────────────────────
+    app.use(globalErrorHandler);
+
+    return app;
+}

@@ -33,7 +33,7 @@ The application uses a **client-server architecture** where the React frontend s
 ```mermaid
 flowchart LR
     Browser["React 19 + Vite + Tailwind\n(Text / Voice / Image / GPS)"] -->|"/api/analyze\n/api/chat\n/api/health"| Server["Express API Server\n(Helmet, CORS, Pino, Rate Limit, Zod)"]
-    Server --> AIService["AI Service Abstraction\n(server/aiService.mjs)"]
+    Server --> AIService["AI Service Abstraction\n(backend/src/services/aiService.ts)"]
     AIService -->|"Structured JSON\nresponseSchema"| Gemini["Google Gemini 2.5 Flash"]
     AIService -->|"Maps Grounding\n(Graceful Fallback)"| Maps["Nearby Emergency Facilities"]
 ```
@@ -57,10 +57,9 @@ rapidresponseai/
 │   ├── ARCHITECTURE.md       # System architecture & safety pipeline
 │   ├── ROADMAP.md            # Delivery phases & AI safety evaluation gates
 │   └── ADRs/                 # Architecture Decision Records (001–004)
-├── backend/                  # Phase 2 modular backend target (active runtime in server.mjs + server/)
-├── frontend/                 # Phase 2 modular frontend target (active UI in root App.tsx, components/, src/)
+├── backend/                  # Active strict TypeScript Express backend (src/ -> compiled to dist/)
+├── frontend/                 # Target modular frontend workspace (active UI in root App.tsx, components/, src/)
 ├── infra/k8s/                # Deferred Kubernetes manifest placeholders (empty; unused in CI)
-├── server.mjs & server/      # Active Express backend, Zod validation, Pino logging, Gemini adapter, triage safety fallback
 ├── components/ & services/   # Active React UI components and frontend API client
 ├── tests/                    # Vitest unit, Supertest API integration, and React component tests
 ├── Dockerfile                # Multi-stage Node 20 Alpine production container
@@ -106,7 +105,7 @@ Open **http://localhost:5173** in your browser.
 pnpm run typecheck      # TypeScript compiler check
 pnpm run test           # Vitest unit, API integration, and React component tests
 pnpm run test:coverage  # Vitest run with v8 coverage report
-pnpm run build          # TypeScript check + Vite production bundle
+pnpm run build          # Frontend TypeScript check + Vite bundle + backend TypeScript build
 ```
 *(On Windows PowerShell if `pnpm`/`npm.ps1` execution policy is restricted, use `npm.cmd test`, `npm.cmd run test:coverage`, and `npm.cmd run dev`.)*
 
@@ -135,7 +134,7 @@ See [`docs/ROADMAP.md`](./docs/ROADMAP.md) for exit criteria and AI safety evalu
 
 - **Phase 1 — Repository & Agent Governance (Complete):** `AGENTS.md`, `.agents/skills/`, `docs/ARCHITECTURE.md`, `docs/ADRs/`, CI/Release workflows, and Phase 2+ directory scaffolding (`backend/`, `frontend/`, deferred `infra/k8s/`).
 - **Phase 2 — Core Safety Hardening & Testing (Complete):** Deterministic emergency-services escalation and fallback (`server/triageRules.mjs`), bounded timeouts (`8s`/`5s`/`8s`), strict Zod AI validation, 2-tap triage UX, and 34 Vitest/Supertest/Testing Library tests.
-- **Phase 3 — Modularization & Safety Evals (Next):** Strangler-fig migration into `backend/` and `frontend/`, golden safety evaluation dataset, and stage-latency telemetry.
+- **Phase 3 — Modularization & Safety Evals (In Progress):** Backend migrated to strict TypeScript under `backend/`; next: modular `frontend/`, golden safety evaluation dataset, and stage-latency telemetry.
 - **Phase 4 — Multi-Provider Resilience & Kubernetes (Planned):** Secondary AI provider failover, hardened `infra/k8s/` activation (`k8s-deploy-guard`), and production SLO alerting.
 
 ---

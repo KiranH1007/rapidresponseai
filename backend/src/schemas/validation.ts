@@ -5,7 +5,8 @@
  * Zod schemas so malformed inputs or unexpected LLM output are caught cleanly.
  */
 
-import { z } from 'zod';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import { z, type ZodType } from 'zod';
 
 // ─── Shared Enums ────────────────────────────────────────────────────────────
 
@@ -63,29 +64,33 @@ export const aiAnalysisResponseSchema = z.object({
     resourceType: RESOURCE_TYPE_ENUM,
 });
 
+export type AnalyzeRequestBody = z.infer<typeof analyzeRequestSchema>;
+export type ChatRequestBody = z.infer<typeof chatRequestSchema>;
+
 // ─── Validation Middleware Factory ────────────────────────────────────────────
 
 /**
- * Creates Express middleware that validates req.body against a Zod schema.
+ * Creates Express middleware that validates `req.body` against a Zod schema.
  *
  * Args:
- *     schema (import('zod').ZodTypeAny): Zod schema to validate request body.
+ *     schema (ZodType<T>): Zod schema to validate request body.
  *
  * Returns:
- *     import('express').RequestHandler: Middleware returning 400 on failure.
+ *     RequestHandler: Middleware returning HTTP 400 on validation failure.
  */
-export function validateRequest(schema) {
-    return (req, res, next) => {
+export function validateRequest<T>(schema: ZodType<T>): RequestHandler {
+    return (req: Request, res: Response, next: NextFunction) => {
         const result = schema.safeParse(req.body);
         if (!result.success) {
-            const errors = result.error.issues.map(issue => ({
+            const errors = result.error.issues.map((issue) => ({
                 field: issue.path.join('.'),
                 message: issue.message,
             }));
-            return res.status(400).json({
+            res.status(400).json({
                 error: 'Validation failed',
                 details: errors,
             });
+            return;
         }
         // Replace body with parsed/sanitized data so downstream handlers receive trimmed values
         req.body = result.data;
