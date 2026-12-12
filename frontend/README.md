@@ -1,17 +1,21 @@
-# Frontend Workspace (Phase 3 Migration Target)
+# Frontend Workspace (`frontend/`)
 
-This directory is the Phase 3 target home for the modularized React + Vite + TypeScript client application.
+Active React 19 + TypeScript + Tailwind CSS client application for `rapidresponseai`.
 
-> **Current Active Runtime:** Prior to Phase 3 modularization (see [`docs/ROADMAP.md`](../docs/ROADMAP.md)), the active frontend is built from the repository root:
-> - [`App.tsx`](../App.tsx)
-> - [`types.ts`](../types.ts)
-> - [`index.html`](../index.html)
-> - [`components/`](../components)
-> - [`services/`](../services)
-> - [`src/`](../src)
+## Structure
 
-## Planned Phase 3 Structure
-- `src/` — React components, multimodal capture (text, voice, image, GPS), deterministic escalation banners, API client, and shared types
-- `tests/` — Component and accessibility tests
+- `index.html` — Vite HTML entrypoint (`root: 'frontend'` in [`vite.config.ts`](../vite.config.ts))
+- `src/main.tsx` — React DOM root mount and Tailwind stylesheet import (`src/index.css`)
+- `src/App.tsx` — Top-level emergency triage, analysis, and follow-up chat state
+- `src/types.ts` — Shared frontend domain interfaces (`AnalysisResult`, `Location`, `ChatMessage`, etc.)
+- `src/components/` — UI components (`EmergencyForm`, `AnalysisDisplay`, `FollowUpChat`, `Header`, `ProjectInfo`, and `icons/`)
+- `src/services/geminiService.ts` — Typed `/api/analyze` and `/api/chat` client talking to the Express backend
 
-See [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) and [`AGENTS.md`](../AGENTS.md) before adding code here.
+## Commands
+
+```bash
+pnpm run dev            # Run Vite dev server (http://localhost:5173) + backend
+pnpm run typecheck      # Check frontend and backend TypeScript
+pnpm run test           # Run Vitest unit, API integration, and UI tests
+pnpm run build          # Emit frontend bundle to dist/ and backend to backend/dist/
+```

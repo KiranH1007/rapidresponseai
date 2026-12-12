@@ -58,9 +58,8 @@ rapidresponseai/
 │   ├── ROADMAP.md            # Delivery phases & AI safety evaluation gates
 │   └── ADRs/                 # Architecture Decision Records (001–004)
 ├── backend/                  # Active strict TypeScript Express backend (src/ -> compiled to dist/)
-├── frontend/                 # Target modular frontend workspace (active UI in root App.tsx, components/, src/)
+├── frontend/                 # Active React 19 + Vite + TypeScript client workspace (builds to dist/)
 ├── infra/k8s/                # Deferred Kubernetes manifest placeholders (empty; unused in CI)
-├── components/ & services/   # Active React UI components and frontend API client
 ├── tests/                    # Vitest unit, Supertest API integration, and React component tests
 ├── Dockerfile                # Multi-stage Node 20 Alpine production container
 ├── CHANGELOG.md              # Keep a Changelog release history
@@ -134,7 +133,7 @@ See [`docs/ROADMAP.md`](./docs/ROADMAP.md) for exit criteria and AI safety evalu
 
 - **Phase 1 — Repository & Agent Governance (Complete):** `AGENTS.md`, `.agents/skills/`, `docs/ARCHITECTURE.md`, `docs/ADRs/`, CI/Release workflows, and Phase 2+ directory scaffolding (`backend/`, `frontend/`, deferred `infra/k8s/`).
 - **Phase 2 — Core Safety Hardening & Testing (Complete):** Deterministic emergency-services escalation and fallback (`server/triageRules.mjs`), bounded timeouts (`8s`/`5s`/`8s`), strict Zod AI validation, 2-tap triage UX, and 34 Vitest/Supertest/Testing Library tests.
-- **Phase 3 — Modularization & Safety Evals (In Progress):** Backend migrated to strict TypeScript under `backend/`; next: modular `frontend/`, golden safety evaluation dataset, and stage-latency telemetry.
+- **Phase 3 — Modularization & Safety Evals (In Progress):** Backend and frontend modularized under `backend/` and `frontend/`; next: golden safety evaluation dataset and stage-latency telemetry.
 - **Phase 4 — Multi-Provider Resilience & Kubernetes (Planned):** Secondary AI provider failover, hardened `infra/k8s/` activation (`k8s-deploy-guard`), and production SLO alerting.
 
 ---

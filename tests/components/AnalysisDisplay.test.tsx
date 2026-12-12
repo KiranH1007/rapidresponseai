@@ -3,8 +3,8 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { AnalysisDisplay } from '../../components/AnalysisDisplay';
-import type { AnalysisResult } from '../../types';
+import { AnalysisDisplay } from '../../frontend/src/components/AnalysisDisplay';
+import type { AnalysisResult } from '../../frontend/src/types';
 
 const sampleResult: AnalysisResult = {
   severity: 'Critical',

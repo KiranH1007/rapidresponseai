@@ -15,5 +15,5 @@ Welcome to the `rapidresponseai` documentation suite. Following single-source-of
 
 ## Authoring Standards
 
-- **No Code Dumps:** Reference canonical source paths (e.g., [`backend/src/schemas/validation.ts`](../backend/src/schemas/validation.ts), [`types.ts`](../types.ts)) instead of pasting schemas or workflows into Markdown.
+- **No Code Dumps:** Reference canonical source paths (e.g., [`backend/src/schemas/validation.ts`](../backend/src/schemas/validation.ts), [`frontend/src/types.ts`](../frontend/src/types.ts)) instead of pasting schemas or workflows into Markdown.
 - **Keep It Current:** Update affected docs in the same PR as code changes (see [`.agents/skills/repo-doc-sync/SKILL.md`](../.agents/skills/repo-doc-sync/SKILL.md) and [`.agents/skills/product-spec-hygiene/SKILL.md`](../.agents/skills/product-spec-hygiene/SKILL.md)).

@@ -13,8 +13,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      include: ['backend/src/**/*.ts', 'components/**/*.tsx', 'services/**/*.ts'],
-      exclude: ['components/icons/**'],
+      include: ['backend/src/**/*.ts', 'frontend/src/components/**/*.tsx', 'frontend/src/services/**/*.ts'],
+      exclude: ['frontend/src/components/icons/**'],
     },
   },
 });

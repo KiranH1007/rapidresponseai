@@ -3,7 +3,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { EmergencyForm } from '../../components/EmergencyForm';
+import { EmergencyForm } from '../../frontend/src/components/EmergencyForm';
 
 describe('EmergencyForm', () => {
   it('submits in 2 taps using a quick-select scenario and Demo GPS', async () => {

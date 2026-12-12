@@ -10,10 +10,9 @@
 
 - **Current Active Runtime:**
   - Backend entry & modules: `backend/src/` (`server.ts`, `app.ts`, `schemas/validation.ts`, `services/triageRules.ts`, `services/aiService.ts`, `middleware/index.ts`, `types/triage.ts`) compiled to `backend/dist/`
-  - Frontend entry & modules: `App.tsx`, `types.ts`, `index.html`, `src/`, `components/`, `services/`
+  - Frontend entry & modules: `frontend/index.html`, `frontend/src/` (`App.tsx`, `main.tsx`, `index.css`, `types.ts`, `components/`, `services/`) compiled to `dist/`
   - Containerization: `Dockerfile` (multi-stage Node 20 Alpine + `pnpm`)
-- **Pending Modular & Infra Directories:**
-  - `frontend/` — Modular React/Vite client application (migration target for root UI files in a dedicated PR)
+- **Deferred Infrastructure Directory:**
   - `infra/k8s/` — Kubernetes manifests (**currently empty/deferred**; do not wire into CI or require local cluster tooling until activated)
 - **Do not break the active build:** `pnpm run build` (`tsc && vite build && tsc -p backend/tsconfig.json`) and `pnpm run server` must remain operational during all incremental migrations.
 
@@ -41,7 +40,7 @@
    - Avoid casual abbreviations (`PM`, `tmp`, `misc`, `prompt`) in file or directory names.
    - **Root & Top-Level Governance Docs:** `UPPER_SNAKE_CASE.md` (`README.md`, `PRODUCT.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `CHANGELOG.md`).
    - **ADRs, Skills & Skill References:** `kebab-case` (`docs/ADRs/NNN-<kebab-slug>.md`, `.agents/skills/<skill-name>/SKILL.md`, `references/<kebab-name>.md`).
-   - **React Components:** `PascalCase.tsx` (`EmergencyForm.tsx`); **Services/Server Modules:** `camelCase.{ts,mjs}` (`triageRules.mjs`, `geminiService.ts`); **Tests:** `<TargetName>.test.{tsx,ts,mjs}`.
+   - **React Components:** `PascalCase.tsx` (`EmergencyForm.tsx`); **Services/Server Modules:** `camelCase.{ts,mjs}` (`triageRules.ts`, `geminiService.ts`); **Tests:** `<TargetName>.test.{tsx,ts,mjs}`.
 
 ---
 
