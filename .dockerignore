@@ -9,9 +9,15 @@ Dockerfile
 .env
 .env.*
 
-# Unnecessary in Docker
+# Unnecessary in Docker (keep test/doc/tooling edits from invalidating builder cache)
 .git
 .github
+.agents
 docs
+infra
+tests
+coverage
+vitest.config.ts
 *.md
+*.log
 !package.json

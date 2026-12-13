@@ -36,12 +36,12 @@ flowchart LR
 
 ### Active Components
 - **Frontend (`frontend/`):** `frontend/index.html`, `frontend/src/` (`App.tsx`, `main.tsx`, `index.css`, `types.ts`, `components/` including `EmergencyForm` with 1-tap quick-select tags & Demo GPS, `AnalysisDisplay` with "What NOT to Do" warnings & 1-tap `tel:`/share actions, `FollowUpChat`, `Header`, `ProjectInfo`, plus `services/geminiService.ts`)
-- **Backend (`backend/src/` -> `backend/dist/`):** `server.ts`, `app.ts` (Express factory), `services/triageRules.ts` (bounded timeouts & deterministic fallback/escalation), `services/aiService.ts`, `schemas/validation.ts`, `middleware/index.ts` (Pino PII/image redaction), `types/triage.ts`
+- **Backend (`backend/src/` -> `backend/dist/`):** `server.ts`, `app.ts` (Express factory with `trust proxy`, Helmet `blob:` image-preview CSP, same-origin CORS, and production `dist/` SPA static serving/fallback), `services/triageRules.ts` (bounded timeouts & deterministic fallback/escalation), `services/aiService.ts`, `schemas/validation.ts`, `middleware/index.ts` (Pino PII/image redaction), `types/triage.ts`
   - `GET /api/health` — Liveness/readiness probe reporting service and AI provider initialization status
   - `POST /api/analyze` — Validates text/location/image (`<= 50 MB`, JPEG/PNG/WebP), runs schema-validated Gemini triage under an `8s` timeout (falling back deterministically on timeout/error), optionally enriches with nearby facilities (`5s` timeout), enforces deterministic critical escalation, and returns `{ analysis, initialHistory, aiHistory }`
   - `POST /api/chat` — Stateless contextual follow-up Q&A (`8s` timeout) using `aiHistory` + GPS coordinates
 - **Tests:** `vitest.config.ts` + `tests/` covering `backend/src/services/triageRules.ts`, Express routes via `supertest`, `frontend/src/services/geminiService.ts`, and React components via `@testing-library/react`.
-- **Containerization:** Multi-stage `Dockerfile` (`node:20-alpine` builder + non-root `USER node` production image running `backend/dist/server.js`).
+- **Containerization:** Multi-stage `Dockerfile` (`node:20-alpine` builder with pinned `pnpm@9` via Corepack + hardened `NODE_ENV=production`, `PORT=8080`, `HEALTHCHECK`, and non-root `USER node` production image running `backend/dist/server.js`).
 
 ---
 

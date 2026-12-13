@@ -1,6 +1,9 @@
 // @vitest-environment node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import request from 'supertest';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../backend/src/app.js';
 import { createAIService } from '../../backend/src/services/aiService.js';
 import type { AIProvider, AppLogger } from '../../backend/src/types/triage.js';
@@ -220,6 +223,68 @@ describe('Express API Integration', () => {
                 .set('Origin', 'https://evil.example.com');
 
             expect(res.status).toBe(403);
+        });
+
+        it('allows same-origin POST requests matching the Host header', async () => {
+            const app = createApp({ aiService: null, logger: silentLogger, enableRateLimit: false });
+            const res = await request(app)
+                .post('/api/analyze')
+                .set('Host', 'rapidresponse.a.run.app')
+                .set('Origin', 'https://rapidresponse.a.run.app')
+                .send({
+                    description: 'Vehicle collision on highway shoulder with injured passenger.',
+                    location: sampleLocation,
+                });
+
+            expect(res.status).toBe(200);
+            expect(res.body.analysis.isFallback).toBe(true);
+        });
+    });
+
+    describe('Production static SPA serving', () => {
+        const tempDistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rrai-dist-'));
+        fs.mkdirSync(path.join(tempDistDir, 'assets'), { recursive: true });
+        fs.writeFileSync(path.join(tempDistDir, 'index.html'), '<!doctype html><html><body>SPA_ROOT</body></html>');
+        fs.writeFileSync(path.join(tempDistDir, 'assets', 'app-abc123.js'), 'console.log("ok");');
+
+        afterAll(() => {
+            fs.rmSync(tempDistDir, { recursive: true, force: true });
+        });
+
+        it('serves index.html on / and client routes with CSP allowing blob: previews', async () => {
+            const app = createApp({
+                aiService: null,
+                logger: silentLogger,
+                enableRateLimit: false,
+                staticDir: tempDistDir,
+            });
+
+            const rootRes = await request(app).get('/');
+            expect(rootRes.status).toBe(200);
+            expect(rootRes.text).toContain('SPA_ROOT');
+            expect(rootRes.headers['cache-control']).toBe('no-cache');
+            expect(rootRes.headers['content-security-policy']).toContain('blob:');
+
+            const spaRes = await request(app).get('/triage/details');
+            expect(spaRes.status).toBe(200);
+            expect(spaRes.text).toContain('SPA_ROOT');
+        });
+
+        it('serves hashed assets with immutable caching and returns JSON 404 for unknown /api routes', async () => {
+            const app = createApp({
+                aiService: null,
+                logger: silentLogger,
+                enableRateLimit: false,
+                staticDir: tempDistDir,
+            });
+
+            const assetRes = await request(app).get('/assets/app-abc123.js');
+            expect(assetRes.status).toBe(200);
+            expect(assetRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+
+            const api404Res = await request(app).get('/api/does-not-exist');
+            expect(api404Res.status).toBe(404);
+            expect(api404Res.body.error).toBe('API endpoint not found');
         });
     });
 });

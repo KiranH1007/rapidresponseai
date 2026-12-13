@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Production static SPA serving and fallback (`dist/index.html`) in `backend/src/app.ts` with immutable asset caching, JSON `404` guard for unknown `/api/*` routes, and `staticDir` option in `CreateAppOptions`
+- Supertest integration tests for static SPA serving, `blob:` image-preview CSP, `/api/*` 404 JSON handling, and same-origin `POST` CORS in `tests/server/api.test.ts`
 - Modular frontend workspace under `frontend/` (`index.html`, `src/App.tsx`, `src/main.tsx`, `src/types.ts`, `src/components/`, `src/services/geminiService.ts`)
 - Strict TypeScript modular backend under `backend/` (`tsconfig.json`, `src/server.ts`, `src/app.ts`, `src/schemas/validation.ts`, `src/services/triageRules.ts`, `src/services/aiService.ts`, `src/middleware/index.ts`, `src/types/triage.ts`) compiling to `backend/dist/`
 - TypeScript server unit and API integration tests (`tests/server/triageRules.test.ts`, `tests/server/api.test.ts`)
@@ -38,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `CHANGELOG.md` (this file)
 
 ### Changed
+- Hardened `Dockerfile` and `.dockerignore` for Cloud Run (`corepack` pinned `pnpm@9`, `NODE_ENV=production`, `PORT=8080`/`EXPOSE 8080`, `--chown=node:node` artifact copies, Node `HEALTHCHECK`, and expanded `.dockerignore` cache exclusions)
+- Configured `trust proxy`, Helmet `img-src 'self' data: blob:` CSP, and same-origin `Host`-matched `POST` CORS in `backend/src/app.ts`
 - Configured `vite.config.ts` (`root: 'frontend'`, `outDir: '../dist'`), `tailwind.config.js`, `tsconfig.json`, `vitest.config.ts`, `tests/`, and docs for the `frontend/` workspace layout
 - Updated `package.json`, `vitest.config.ts`, `Dockerfile` (non-root `USER node` + `backend/dist/server.js`), `.gitignore`, `.dockerignore`, `AGENTS.md`, `README.md`, `backend/README.md`, and `docs/` to use the compiled `backend/` TypeScript runtime
 - Synchronized `README.md`, `docs/ARCHITECTURE.md`, `AGENTS.md`, and `.agents/skills/repo-doc-sync/SKILL.md` with the streamlined `docs/` structure and Phase 2 shipped status
