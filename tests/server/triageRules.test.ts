@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     applyDeterministicEscalation,
     buildDeterministicFallback,
+    estimateTokenCostUsd,
     parseAndValidateAiAnalysis,
     resolveEmergencyNumber,
     withTimeout,
@@ -122,6 +123,30 @@ describe('triageRules', () => {
             });
             expect(upgraded.severity).toBe('Critical');
             expect(upgraded.doNotDo.length).toBeGreaterThan(1);
+        });
+
+        it('upgrades low-confidence Minor assessments to Severe with safety escalation', () => {
+            const upgraded = applyDeterministicEscalation({
+                description: 'Blurry photo of storage bay.',
+                analysisPart: {
+                    severity: 'Minor',
+                    summary: 'Unclear hazard.',
+                    actionList: ['Check area'],
+                    doNotDo: ['Do not rush'],
+                    resourceType: 'Hospital',
+                    confidence: 'low',
+                },
+            });
+            expect(upgraded.severity).toBe('Severe');
+            expect(upgraded.actionList[0]).toMatch(/site safety officer|emergency services/i);
+        });
+    });
+
+    describe('estimateTokenCostUsd', () => {
+        it('calculates bounded non-negative USD cost from token counts', () => {
+            expect(estimateTokenCostUsd(1_000_000, 0)).toBe(0.15);
+            expect(estimateTokenCostUsd(0, 1_000_000)).toBe(0.6);
+            expect(estimateTokenCostUsd(-50, Number.NaN)).toBe(0);
         });
     });
 });

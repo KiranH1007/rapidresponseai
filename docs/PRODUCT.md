@@ -2,11 +2,15 @@
 
 > **Related:** [Docs Hub](./README.md) · [Architecture](./ARCHITECTURE.md) · [Roadmap](./ROADMAP.md) · [Safety Rules](../AGENTS.md#4-safety-first-ai-engineering-rules-non-negotiable)
 
-## 1. Mission & Safety Boundary
+## 1. Product Positioning & Market Wedge
 
-Rapid Response AI converts high-stress emergency inputs—**text, voice dictation, scene photos, and GPS coordinates**—into structured, actionable **informational first-response bystander guidance**.
+**Rapid Response AI** is a **global, multilingual AI emergency triage and incident-response middleware** built for workplaces, industrial sites, and commercial facilities.
 
-> **Non-Negotiable Boundary:** This product is **not** a medical device, clinical diagnostic tool, legal advisor, or replacement for emergency dispatch (`112` / `911` / `999` / `108`). Life-threatening inputs or `Critical` severity must always escalate deterministically to local emergency services.
+- **Target Buyer & Wedge (B2B SaaS + Responder Console):** Environment, Health & Safety (EHS) teams, plant safety officers, and facility medical desks across global operations.
+- **Why General-Purpose AI Fails Here:** Out-of-the-box conversational AI systems lack deterministic emergency escalation (`112`, `911`, `999`, `108`, and site medics), noisy-environment multilingual panic triage, site-specific SOP grounding, bounded `< 5s` offline fallbacks, and audit-ready incident logs.
+- **Defensible Moat:** Multilingual voice triage accuracy, deterministic safety rules, and closed-loop *incident → triage → responder outcome* calibration data.
+
+> **Non-Negotiable Boundary:** This product is **not** a regulated medical device, clinical diagnostic tool, medication prescriber, or replacement for statutory emergency services (`112` / `911` / `999` / `108`). Life-threatening inputs or `Critical` severity must always escalate deterministically.
 
 ---
 
@@ -14,45 +18,45 @@ Rapid Response AI converts high-stress emergency inputs—**text, voice dictatio
 
 | Persona | Context | Core Need |
 |---|---|---|
-| **Panicked Bystander** | Witnessing an accident, medical crisis, or fire | 2-tap triage, clear 3–5 step stabilization checklist, "What NOT to Do" warnings, 1-tap emergency call |
-| **Off-Duty Responder** | First on scene without dispatch tools | Rapid severity check, grounded nearest hospital/trauma center navigation link |
-| **Engineering / Safety Reviewer** | Maintaining triage quality and uptime | Deterministic fallbacks, strict schema validation, traceable logs without PII leakage |
+| **Frontline Worker / Bystander** | Witnessing a worksite injury, chemical/fire hazard, or collapse in noisy conditions | Zero-typing **multilingual voice/photo triage**, 3–5 imperative stabilization steps, "What NOT to Do" warnings, 1-tap emergency/site-medic call |
+| **Site EHS Officer / Plant Medic** | Managing multi-contractor shifts, compliance, and dispatch handoff | Pre-arrival structured severity brief, grounded nearest hospital route, automated EHS incident summary & audit log |
+| **Engineering / Safety Reviewer** | Maintaining triage safety, unit economics, and uptime | Deterministic escalation rules, strict Zod schemas, eval-gated prompt/model swaps, zero PII leakage |
 
 ---
 
-## 3. Capabilities & Shipped Status
+## 3. Capabilities & Delivery Status
 
 | Domain | Capability | Status | Canonical Code |
 |---|---|---|---|
-| **Input Capture** | Free-text description (`10–5,000` chars), Web Speech dictation, quick-select scenario tags | ✅ Shipped | [`frontend/src/components/EmergencyForm.tsx`](../frontend/src/components/EmergencyForm.tsx) |
-| **Image & Geo** | Drag-and-drop/picker JPEG/PNG/WebP (`<= 50 MB`), browser GPS + manual lat/lng & Demo GPS | ✅ Shipped | [`backend/src/schemas/validation.ts`](../backend/src/schemas/validation.ts) |
-| **AI Triage** | 4-tier severity (`Critical`/`Severe`/`Moderate`/`Minor`), summary, action steps, `whatNotToDo`, `resourceType` | ✅ Shipped | [`backend/src/services/aiService.ts`](../backend/src/services/aiService.ts) |
-| **Safety Engine** | Deterministic critical-keyword escalation, country emergency number resolution, timeout fallback | ✅ Shipped | [`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts) |
-| **Geo Grounding** | Nearby emergency facilities via Google Maps grounding with non-blocking `5s` timeout fallback | ✅ Shipped | [`backend/src/app.ts`](../backend/src/app.ts) |
-| **Follow-Up Chat** | Contextual, location-aware natural-language Q&A preserving initial incident history | ✅ Shipped | [`frontend/src/components/FollowUpChat.tsx`](../frontend/src/components/FollowUpChat.tsx) |
-| **Security & Ops** | Helmet headers, restricted CORS, `30 req/min/IP` rate limit, Pino PII redaction, `/api/health` | ✅ Shipped | [`backend/src/middleware/index.ts`](../backend/src/middleware/index.ts) |
-| **Backend TS** | Strict TypeScript modular backend (`backend/src/` -> `backend/dist/`) | ✅ Shipped | [`backend/README.md`](../backend/README.md) |
-| **Frontend Modular** | Modular React + Vite + TypeScript client workspace (`frontend/` -> `dist/`) | ✅ Shipped | [`frontend/README.md`](../frontend/README.md) |
-| **Eval Harness** | Automated labeled safety evaluation suite & multi-provider AI failover | 🔲 Phase 3–4 | [`docs/ROADMAP.md`](./ROADMAP.md) |
+| **Input Capture** | Free-text (`10–5,000` chars), Web Speech dictation, 2-tap quick-select & EHS hazard presets | ✅ Shipped | [`frontend/src/components/EmergencyForm.tsx`](../frontend/src/components/EmergencyForm.tsx) |
+| **Image & Geo** | JPEG/PNG/WebP (`<= 50 MB`), browser GPS, manual lat/lng & Demo GPS | ✅ Shipped | [`backend/src/schemas/validation.ts`](../backend/src/schemas/validation.ts) |
+| **AI Triage** | 4-tier severity (`Critical`/`Severe`/`Moderate`/`Minor`), `hazardCategory`, summary, steps, `whatNotToDo`, `resourceType` | ✅ Shipped | [`backend/src/services/aiService.ts`](../backend/src/services/aiService.ts) |
+| **Safety Engine** | Deterministic critical EHS/medical escalation, low-confidence safety floor, emergency number resolution, timeout fallback | ✅ Shipped | [`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts) |
+| **Geo Grounding** | Nearby hospitals, fire stations, and police from verified geospatial lookups (`5s` non-blocking cap) | ✅ Shipped | [`backend/src/app.ts`](../backend/src/app.ts) |
+| **Follow-Up Chat** | Contextual, location-aware Q&A with 1-tap clarifying question quick-reply chips | ✅ Shipped | [`frontend/src/components/FollowUpChat.tsx`](../frontend/src/components/FollowUpChat.tsx) |
+| **Security & Ops** | Helmet CSP, restricted CORS, `30 req/min/IP` rate limit, Pino PII redaction, `/api/health` | ✅ Shipped | [`backend/src/middleware/index.ts`](../backend/src/middleware/index.ts) |
+| **Confidence & Eval** | `confidence` badge + `clarifyingQuestions` chips, 1-click EHS Incident Report export, token/cost telemetry, Golden EHS safety eval suite | ✅ Shipped | [`frontend/src/components/AnalysisDisplay.tsx`](../frontend/src/components/AnalysisDisplay.tsx) |
+| **EHS Middleware** | Multilingual code-mixed voice pipeline, EHS responder webhook & SOP RAG citations | 🗓️ Planned | [`docs/ROADMAP.md`](./ROADMAP.md) |
 
 ---
 
 ## 4. Explicit Non-Goals
 
 - **No Medical Diagnosis or Prescriptions:** Never prescribe medications, dosages, or clinical treatments.
-- **No Unbounded Persistence in v1/v2:** Incidents and images are processed statelessly in-memory without storing user PII.
-- **No Unverified Facility Fabrication:** Nearby hospitals/stations must come strictly from grounded tool responses.
-- **No Client-Side AI Keys:** `GEMINI_API_KEY` remains strictly server-side ([ADR-001](./ADRs/001-server-side-ai-proxy.md)).
+- **No Unbounded PII Persistence:** Incidents and scene photos are processed statelessly in-memory in v1; future B2B audit exports require explicit tenant opt-in and privacy-compliant retention controls.
+- **Zero Fabricated Facilities:** Nearby hospitals and responder stations must come strictly from verified geospatial lookups, never model memory.
+- **No Client-Side AI Keys:** All model API keys remain strictly server-side ([ADR-001](./ADRs/001-server-side-ai-proxy.md)).
 
 ---
 
-## 5. Service Level Objectives & Guardrails
+## 5. Service Level Objectives, Guardrails & Unit Economics
 
 | Metric | Target | Enforcement / Guardrail |
 |---|---|---|
-| **Triage Timeout Ceiling** | `< 5,000 ms` P95 target; `8,000 ms` hard AI cap | Deterministic fallback returns actionable guidance on timeout ([`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts)) |
-| **Grounding Timeout Ceiling** | `5,000 ms` non-blocking cap | Triage still succeeds with empty `nearbyResources` if Maps fails |
+| **Triage Timeout Ceiling** | `< 5,000 ms` P95; `8,000 ms` hard AI cap | Deterministic fallback returns actionable guidance on timeout ([`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts)) |
+| **Grounding Timeout Ceiling** | `5,000 ms` non-blocking cap | Triage succeeds with empty `nearbyResources` if geospatial lookup fails |
 | **Chat Timeout Ceiling** | `< 2,000 ms` initial response target; `8,000 ms` hard cap | Graceful retry prompt without losing chat history |
-| **Critical Escalation Recall** | `100%` on explicit critical trauma/cardiac/fire keywords | Pre- and post-AI deterministic rule checks ([ADR-002](./ADRs/002-deterministic-safety-escalation.md)) |
-| **Schema Compliance** | `100%` validated API boundaries | Zod validation on all requests and AI JSON responses |
-| **Test Gate** | CI green (`typecheck`, `test:coverage`, `build`) | Vitest + Supertest + Testing Library ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) |
+| **Critical Escalation Recall** | `100%` on critical trauma, cardiac, electrical, chemical, and fire cases | Pre- and post-AI deterministic rule checks ([ADR-002](./ADRs/002-deterministic-safety-escalation.md)) |
+| **Schema & Confidence Guard** | `100%` Zod-validated API boundaries | Zod validation on all requests/AI JSON + safe escalation on low confidence |
+| **Unit Economics Target** | `< $0.01` AI COGS per triage (`> 85%` target SaaS margin) | Deterministic pre-screening + lightweight model routing + `estimateTokenCostUsd` telemetry |
+| **Test & Release Gate** | CI green (`typecheck`, `test:coverage`, `build`) + Eval Gate | Vitest + Supertest + RTL ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) |

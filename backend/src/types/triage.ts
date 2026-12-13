@@ -9,6 +9,24 @@ export type SeverityLevel = 'Critical' | 'Severe' | 'Moderate' | 'Minor';
 
 export type ResourceType = 'Hospital' | 'Fire_Rescue' | 'Police' | 'Ambulance';
 
+export type ConfidenceLevel = 'high' | 'medium' | 'low';
+
+export type HazardCategory =
+    | 'Thermal_Fire'
+    | 'Chemical_Hazmat'
+    | 'Electrical'
+    | 'Machinery_Crush'
+    | 'Fall_Trauma'
+    | 'Medical_Cardiac'
+    | 'Security_Threat'
+    | 'General';
+
+export interface AiUsageMetrics {
+    inputTokens: number;
+    outputTokens: number;
+    costUsd: number;
+}
+
 export interface Coordinates {
     latitude: number;
     longitude: number;
@@ -32,9 +50,16 @@ export interface AiAnalysisPayload {
     actionList: string[];
     doNotDo: string[];
     resourceType: ResourceType;
+    confidence?: ConfidenceLevel;
+    clarifyingQuestions?: string[];
+    hazardCategory?: HazardCategory;
+    usage?: AiUsageMetrics;
 }
 
 export interface TriageAnalysisPart extends AiAnalysisPayload {
+    confidence: ConfidenceLevel;
+    clarifyingQuestions: string[];
+    hazardCategory: HazardCategory;
     emergencyNumber: string;
     isFallback: boolean;
     fallbackReason?: string;

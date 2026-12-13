@@ -30,12 +30,12 @@ flowchart LR
     end
     Express --> Middleware
     Middleware --> AIService["AI Service Abstraction\n(backend/src/services/aiService.ts)"]
-    AIService -->|"Structured JSON\nresponseSchema"| Gemini["Google Gemini 2.5 Flash"]
-    AIService -->|"Google Maps Grounding\n(Graceful Fallback)"| Maps["Nearby Emergency Facilities"]
+    AIService -->|"Structured JSON\nresponseSchema"| LLM["Configured Multimodal LLM\n(Timeout-Bounded)"]
+    AIService -->|"Geospatial Lookup\n(Graceful Fallback)"| Maps["Nearby Emergency Facilities"]
 ```
 
 ### Active Components
-- **Frontend (`frontend/`):** `frontend/index.html`, `frontend/src/` (`App.tsx`, `main.tsx`, `index.css`, `types.ts`, `components/` including `EmergencyForm` with 1-tap quick-select tags & Demo GPS, `AnalysisDisplay` with "What NOT to Do" warnings & 1-tap `tel:`/share actions, `FollowUpChat`, `Header`, `ProjectInfo`, plus `services/geminiService.ts`)
+- **Frontend (`frontend/`):** `frontend/index.html`, `frontend/src/` (`App.tsx`, `main.tsx`, `index.css`, `types.ts`, `components/` including `EmergencyForm` with 1-tap quick-select & EHS hazard presets + Demo GPS, `AnalysisDisplay` with confidence/hazard badges, "What NOT to Do" warnings & 1-tap `tel:`/share/EHS report export actions, `FollowUpChat` with 1-tap clarifying quick-reply chips, `Header`, `ProjectInfo`, `services/geminiService.ts`, and `utils/incidentReport.ts`)
 - **Backend (`backend/src/` -> `backend/dist/`):** `server.ts`, `app.ts` (Express factory with `trust proxy`, Helmet `blob:` image-preview CSP, same-origin CORS, and production `dist/` SPA static serving/fallback), `services/triageRules.ts` (bounded timeouts & deterministic fallback/escalation), `services/aiService.ts`, `schemas/validation.ts`, `middleware/index.ts` (Pino PII/image redaction), `types/triage.ts`
   - `GET /api/health` — Liveness/readiness probe reporting service and AI provider initialization status
   - `POST /api/analyze` — Validates text/location/image (`<= 50 MB`, JPEG/PNG/WebP), runs schema-validated Gemini triage under an `8s` timeout (falling back deterministically on timeout/error), optionally enriches with nearby facilities (`5s` timeout), enforces deterministic critical escalation, and returns `{ analysis, initialHistory, aiHistory }`
@@ -75,4 +75,4 @@ flowchart TD
 ### Latency & Resilience Targets
 - **End-to-End Triage (`POST /api/analyze`):** `< 5,000 ms` P95 (with explicit upstream timeouts).
 - **Follow-up Chat (`POST /api/chat`):** `< 2,000 ms` to initial response/first token.
-- **No-Hallucination Guard:** Facility names and links come strictly from grounded tool responses; guidance is framed as informational first-response assistance rather than clinical diagnosis or legal advice.
+- **No-Hallucination Guard:** Facility names and links come strictly from verified geospatial lookups; guidance is framed as informational first-response assistance rather than clinical diagnosis or legal advice.

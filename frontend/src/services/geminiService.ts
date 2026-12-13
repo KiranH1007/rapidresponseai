@@ -86,6 +86,9 @@ export const startAnalysisChat = async (
     ...data.analysis,
     doNotDo: Array.isArray(data.analysis?.doNotDo) ? data.analysis.doNotDo : [],
     nearbyResources: Array.isArray(data.analysis?.nearbyResources) ? data.analysis.nearbyResources : [],
+    clarifyingQuestions: Array.isArray(data.analysis?.clarifyingQuestions)
+      ? data.analysis.clarifyingQuestions.slice(0, 2)
+      : [],
   };
   
   // 2. We keep track of the AI's internal history state here
@@ -104,13 +107,26 @@ export const startAnalysisChat = async (
         })
       });
 
-      if (!chatRes.ok) throw new Error("Chat request failed");
+      if (!chatRes.ok) {
+        let errorMessage = 'Chat request failed. Please try again.';
+        try {
+          const errBody = await chatRes.json();
+          if (errBody?.error) {
+            errorMessage = errBody.error;
+          }
+        } catch {
+          // Keep default message when server response is not JSON
+        }
+        throw new Error(errorMessage);
+      }
 
       const chatData = await chatRes.json();
-      currentAiHistory = chatData.aiHistory; // Update history for next message
+      if (Array.isArray(chatData.aiHistory)) {
+        currentAiHistory = chatData.aiHistory; // Update history for next message
+      }
       
       // Yield the full response in one fake "stream" chunk
-      yield { text: chatData.text };
+      yield { text: chatData.text || '' };
     }
   };
 

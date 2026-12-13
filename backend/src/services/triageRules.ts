@@ -9,6 +9,7 @@ import { aiAnalysisResponseSchema } from '../schemas/validation.js';
 import type {
     AiAnalysisPayload,
     Coordinates,
+    HazardCategory,
     ResourceType,
     SeverityLevel,
     TimeoutError,
@@ -18,6 +19,10 @@ import type {
 export const DEFAULT_ANALYZE_TIMEOUT_MS = 8000;
 export const DEFAULT_GROUNDING_TIMEOUT_MS = 5000;
 export const DEFAULT_CHAT_TIMEOUT_MS = 8000;
+
+// Conservative Gemini Flash token rates (USD per 1M tokens) for unit-economics telemetry.
+const INPUT_COST_PER_MILLION_USD = 0.15;
+const OUTPUT_COST_PER_MILLION_USD = 0.60;
 
 interface EmergencyNumberRegion {
     number: string;
@@ -31,6 +36,7 @@ interface TriageRule {
     pattern: RegExp;
     severity: SeverityLevel;
     resourceType: ResourceType;
+    hazardCategory: HazardCategory;
     summaryPrefix: string;
     actionList: string[];
     doNotDo: string[];
@@ -52,10 +58,45 @@ const EMERGENCY_NUMBER_REGIONS: EmergencyNumberRegion[] = [
  */
 const TRIAGE_RULES: TriageRule[] = [
     {
-        pattern: /\b(fire|smoke|burn|flame|explosion|gas leak|chemical)\b/i,
+        pattern: /\b(electrocution|electric shock|high voltage|arc flash|downed wire|live wire|power line)\b/i,
         severity: 'Critical',
         resourceType: 'Fire_Rescue',
-        summaryPrefix: 'Potential fire, smoke, or hazardous material incident reported.',
+        hazardCategory: 'Electrical',
+        summaryPrefix: 'Potential high-voltage or electrical shock hazard reported.',
+        actionList: [
+            'Stay clear of energized equipment or downed lines and establish a safety perimeter.',
+            'De-energize power via lockout/main breaker only if safe and trained to do so.',
+            'Call local emergency rescue and site EHS/facility power control immediately.',
+        ],
+        doNotDo: [
+            'Do NOT touch the casualty or conductive surfaces while power may still be live.',
+            'Do NOT use water or metal tools near suspected electrical hazards.',
+            'Do NOT approach downed power lines within at least 10 meters (35 feet).',
+        ],
+    },
+    {
+        pattern: /\b(chemical|gas leak|toxic|acid|ammonia|fumes|hazmat|chemical spill)\b/i,
+        severity: 'Critical',
+        resourceType: 'Fire_Rescue',
+        hazardCategory: 'Chemical_Hazmat',
+        summaryPrefix: 'Potential chemical spill, toxic gas leak, or hazmat exposure reported.',
+        actionList: [
+            'Evacuate upwind to fresh air and keep unauthorized personnel out of the hazard zone.',
+            'Call emergency fire/hazmat services and site EHS immediately.',
+            'Use an emergency eyewash or safety shower for skin/eye contact if safe to access.',
+        ],
+        doNotDo: [
+            'Do NOT enter a confined or fume-filled area without certified breathing apparatus.',
+            'Do NOT mix neutralizing chemicals onto a spill without SDS/hazmat guidance.',
+            'Do NOT remove contaminated clothing over the face if chemical splash occurred.',
+        ],
+    },
+    {
+        pattern: /\b(fire|smoke|burn|flame|explosion)\b/i,
+        severity: 'Critical',
+        resourceType: 'Fire_Rescue',
+        hazardCategory: 'Thermal_Fire',
+        summaryPrefix: 'Potential fire, smoke, or thermal explosion incident reported.',
         actionList: [
             'Evacuate the immediate area and move upwind to fresh air.',
             'Call local emergency fire/rescue services immediately.',
@@ -69,9 +110,27 @@ const TRIAGE_RULES: TriageRule[] = [
         ],
     },
     {
+        pattern: /\b(crush|crushed|entrapment|trapped|amputation|severed|machinery|forklift|conveyor|confined space|scaffold|fell from height)\b/i,
+        severity: 'Critical',
+        resourceType: 'Ambulance',
+        hazardCategory: 'Machinery_Crush',
+        summaryPrefix: 'Critical industrial machinery, entrapment, or fall-from-height trauma reported.',
+        actionList: [
+            'Activate emergency stop (E-stop) / lockout-tagout if safe without endangering yourself.',
+            'Call emergency medical/rescue services and site EHS officers immediately.',
+            'Apply firm direct pressure to severe bleeding and keep the casualty warm and still.',
+        ],
+        doNotDo: [
+            'Do NOT restart or reverse machinery while a person is entangled unless directed by rescue.',
+            'Do NOT enter a confined space to rescue someone without proper harness and air monitoring.',
+            'Do NOT move a fall-from-height casualty unless threatened by immediate fire or collapse.',
+        ],
+    },
+    {
         pattern: /\b(cardiac|heart|unconscious|not breathing|no pulse|choking|stroke|bleeding|hemorrhage|crash|collision|highway|unresponsive|seizure)\b/i,
         severity: 'Critical',
         resourceType: 'Ambulance',
+        hazardCategory: 'Medical_Cardiac',
         summaryPrefix: 'Life-threatening medical or trauma emergency suspected.',
         actionList: [
             'Call emergency medical services immediately and stay on speakerphone.',
@@ -89,6 +148,7 @@ const TRIAGE_RULES: TriageRule[] = [
         pattern: /\b(assault|weapon|gun|knife|intruder|attack|threat|robbery|violence)\b/i,
         severity: 'Critical',
         resourceType: 'Police',
+        hazardCategory: 'Security_Threat',
         summaryPrefix: 'Active security threat or personal safety incident reported.',
         actionList: [
             'Move to a secure, locked location away from the threat immediately.',
@@ -105,6 +165,7 @@ const TRIAGE_RULES: TriageRule[] = [
         pattern: /\b(fracture|broken|sprain|cut|fall|dizzy|burn|allergic|fever|pain)\b/i,
         severity: 'Severe',
         resourceType: 'Hospital',
+        hazardCategory: 'Fall_Trauma',
         summaryPrefix: 'Urgent injury or medical condition requiring prompt evaluation.',
         actionList: [
             'Keep the injured person still and comfortable in a safe area.',
@@ -118,6 +179,25 @@ const TRIAGE_RULES: TriageRule[] = [
         ],
     },
 ];
+
+/**
+ * Estimates per-request LLM token cost in USD using conservative Flash-tier rates.
+ *
+ * Args:
+ *     inputTokens (number): Prompt token count reported by the provider.
+ *     outputTokens (number): Completion token count reported by the provider.
+ *
+ * Returns:
+ *     number: Estimated USD cost rounded to 6 decimal places.
+ */
+export function estimateTokenCostUsd(inputTokens: number, outputTokens: number): number {
+    const safeInput = Math.max(0, Number.isFinite(inputTokens) ? inputTokens : 0);
+    const safeOutput = Math.max(0, Number.isFinite(outputTokens) ? outputTokens : 0);
+    const raw =
+        (safeInput / 1_000_000) * INPUT_COST_PER_MILLION_USD +
+        (safeOutput / 1_000_000) * OUTPUT_COST_PER_MILLION_USD;
+    return Number(raw.toFixed(6));
+}
 
 /**
  * Resolves the primary local emergency telephone number from coordinates.
@@ -241,6 +321,12 @@ export function buildDeterministicFallback({
             actionList: matched.actionList,
             doNotDo: matched.doNotDo,
             resourceType: matched.resourceType,
+            confidence: 'low',
+            clarifyingQuestions: [
+                'Is the casualty conscious and breathing normally?',
+                'Is the surrounding hazard isolated or still active?',
+            ],
+            hazardCategory: matched.hazardCategory,
             emergencyNumber,
             isFallback: true,
             fallbackReason: reason,
@@ -262,6 +348,12 @@ export function buildDeterministicFallback({
             'Do NOT delay calling emergency services while waiting for app analysis.',
         ],
         resourceType: 'Hospital',
+        confidence: 'low',
+        clarifyingQuestions: [
+            'Is anyone unconscious, severely bleeding, or trapped?',
+            'Are fire, chemical fumes, or live electrical hazards present?',
+        ],
+        hazardCategory: 'General',
         emergencyNumber,
         isFallback: true,
         fallbackReason: reason,
@@ -270,13 +362,13 @@ export function buildDeterministicFallback({
 
 /**
  * Enforces deterministic severity escalation when critical hazard keywords appear
- * in the incident description, even if an LLM returned a lower severity tier.
+ * or when model confidence is low, even if an LLM returned a lower severity tier.
  *
  * Args:
  *     params ({ description?: string, analysisPart: AiAnalysisPayload }): Description and parsed AI output.
  *
  * Returns:
- *     AiAnalysisPayload: Analysis payload guaranteed not to under-classify critical hazards.
+ *     AiAnalysisPayload: Analysis payload guaranteed not to under-classify critical or low-confidence hazards.
  */
 export function applyDeterministicEscalation({
     description = '',
@@ -288,14 +380,33 @@ export function applyDeterministicEscalation({
     const criticalRule = TRIAGE_RULES.find(
         (rule) => rule.severity === 'Critical' && rule.pattern.test(description)
     );
-    if (!criticalRule || analysisPart.severity === 'Critical') {
-        return analysisPart;
+    const matchedRule = criticalRule ?? TRIAGE_RULES.find((rule) => rule.pattern.test(description));
+
+    let next: AiAnalysisPayload = {
+        ...analysisPart,
+        hazardCategory: analysisPart.hazardCategory ?? matchedRule?.hazardCategory ?? 'General',
+    };
+
+    if (criticalRule && next.severity !== 'Critical') {
+        next = {
+            ...next,
+            severity: 'Critical',
+            doNotDo: Array.from(new Set([...next.doNotDo, ...criticalRule.doNotDo])),
+        };
     }
 
-    const mergedDoNotDo = Array.from(new Set([...analysisPart.doNotDo, ...criticalRule.doNotDo]));
-    return {
-        ...analysisPart,
-        severity: 'Critical',
-        doNotDo: mergedDoNotDo,
-    };
+    // Never leave an uncertain (low-confidence) assessment at Minor/Moderate without human escalation.
+    if (next.confidence === 'low' && (next.severity === 'Minor' || next.severity === 'Moderate')) {
+        const escalationStep =
+            'Contact emergency services or your site safety officer directly — scene details are ambiguous.';
+        next = {
+            ...next,
+            severity: 'Severe',
+            actionList: next.actionList.includes(escalationStep)
+                ? next.actionList
+                : [escalationStep, ...next.actionList],
+        };
+    }
+
+    return next;
 }

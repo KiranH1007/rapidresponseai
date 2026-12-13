@@ -107,4 +107,70 @@ describe('AnalysisDisplay', () => {
     await user.click(screen.getByRole('button', { name: /report another incident/i }));
     expect(onReset).toHaveBeenCalledTimes(1);
   });
+
+  it('displays confidence badge, low-confidence escalation note, hazard tag, and exports EHS report', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: undefined });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <AnalysisDisplay
+        result={{
+          ...sampleResult,
+          confidence: 'low',
+          hazardCategory: 'Chemical_Hazmat',
+          clarifyingQuestions: ['Is the chemical leak contained?'],
+        }}
+        location={{ latitude: 12.9716, longitude: 77.5946 }}
+        onReset={vi.fn()}
+        chatHistory={[]}
+        onSendMessage={vi.fn()}
+        isChatLoading={false}
+      />
+    );
+
+    expect(screen.getByTestId('confidence-badge')).toHaveTextContent('Confidence: Low — Escalate');
+    expect(screen.getByTestId('hazard-badge')).toHaveTextContent('Hazard: Chemical / Hazmat');
+    expect(screen.getByRole('note')).toHaveTextContent(/escalate to local emergency services/i);
+    expect(screen.getByText('Is the chemical leak contained?')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /export ehs report/i }));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Chemical / Hazmat'));
+    expect(screen.getByRole('button', { name: /ehs report copied!/i })).toBeInTheDocument();
+  });
+
+  it('uses calm slate styling on Minor severity and amber border on Critical without loud red block', () => {
+    const { rerender } = render(
+      <AnalysisDisplay
+        result={{ ...sampleResult, severity: 'Minor' }}
+        onReset={vi.fn()}
+        chatHistory={[]}
+        onSendMessage={vi.fn()}
+        isChatLoading={false}
+      />
+    );
+
+    const minorLink = screen.getByRole('link', { name: /call emergency \(112\)/i });
+    expect(minorLink).toHaveClass('bg-slate-700/80');
+    expect(minorLink).not.toHaveClass('bg-red-600');
+    expect(screen.getByText(/estimated from gps/i)).toBeInTheDocument();
+
+    rerender(
+      <AnalysisDisplay
+        result={{ ...sampleResult, severity: 'Critical' }}
+        onReset={vi.fn()}
+        chatHistory={[]}
+        onSendMessage={vi.fn()}
+        isChatLoading={false}
+      />
+    );
+
+    const criticalLink = screen.getByRole('link', { name: /call emergency \(112\)/i });
+    expect(criticalLink).toHaveClass('bg-amber-500/15');
+    expect(criticalLink).not.toHaveClass('bg-red-600');
+  });
 });

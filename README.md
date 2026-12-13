@@ -1,50 +1,52 @@
-# 🚨 Rapid Response AI
+# Rapid Response AI
 
-**Multimodal, safety-first AI emergency triage and response guidance.**
+**Deterministic, safety-first AI emergency triage and EHS incident-response middleware.**
 
 [![CI Pipeline](https://github.com/KiranH1007/rapidresponseai/actions/workflows/ci.yml/badge.svg)](https://github.com/KiranH1007/rapidresponseai/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Release](https://img.shields.io/badge/Version-1.0.0-green.svg)](./CHANGELOG.md)
 [![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Gemini 2.5 Flash](https://img.shields.io/badge/AI-Gemini%202.5%20Flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
+[![AI Architecture](https://img.shields.io/badge/AI-Model--Agnostic%20Adapter-4285F4)](./backend/src/services/aiService.ts)
 [![Conventional Commits](https://img.shields.io/badge/Commits-Conventional-FE5196?logo=conventionalcommits&logoColor=white)](./CONTRIBUTING.md)
 
-> ⚠️ **Safety Notice:** Rapid Response AI provides **informational first-response bystander guidance**—it is **not** a substitute for professional emergency dispatch, medical diagnosis, or legal advice. In any life-threatening emergency, contact local emergency services (`112`, `911`, `999`, `108`) immediately.
+> **Safety Notice:** Rapid Response AI provides **informational first-response triage and incident-routing guidance**—it is **not** a regulated medical device, clinical diagnostic tool, medication prescriber, or replacement for statutory emergency dispatch (`112`, `911`, `999`, `108`). Life-threatening emergencies must always escalate immediately to local emergency services.
 
 ---
 
-## 🎯 Overview
+## Product Overview
 
-Rapid Response AI transforms unstructured emergency inputs—**text descriptions, voice dictation, scene photos, and GPS coordinates**—into immediate, structured, safety-first guidance:
+Rapid Response AI turns unstructured, high-stress incident inputs—**text, voice dictation, scene photos, and GPS coordinates**—into structured, schema-validated safety guidance and responder-ready triage workflows for frontline bystanders, industrial/construction EHS teams, and site medical desks:
 
-- **4-Tier Severity Classification:** `Critical` · `Severe` · `Moderate` · `Minor`
-- **Prioritized Action Checklist & Safety Warnings:** Ordered immediate stabilization steps, explicit "What NOT to Do" warnings, and 1-tap emergency call (`tel:`) / location share triggers
-- **2-Tap Quick Triage & Offline Fallback:** Quick-select scenario tags, Demo GPS/manual coordinates, and deterministic safety fallback if AI times out or is unavailable
-- **Geospatial Resource Discovery:** Grounded nearby hospitals, fire stations, police stations, and ambulance services via Google Maps grounding
-- **Location-Aware Follow-Up Chat:** Context-aware Q&A with local emergency numbers and informational guidance
+- **Deterministic Safety & EHS Escalation:** Pre- and post-model rule engine guarantees `100%` critical escalation across life-threatening trauma, cardiac, fire, electrical/arc-flash, chemical/hazmat, and machinery-crush hazards (`backend/src/services/triageRules.ts`).
+- **4-Tier Severity & Confidence Guardrails:** Classifies incidents (`Critical`, `Severe`, `Moderate`, `Minor`), assigns `hazardCategory` and `confidence` (`high`, `medium`, `low`), surfaces up to 2 clarifying questions, and enforces a safety-first escalation floor when confidence is low.
+- **Actionable Stabilization & "What NOT to Do":** Ordered first-response steps, explicit hazard-avoidance warnings, 1-tap localized emergency call (`tel:`), and location-share triggers.
+- **Bounded Latency & Offline-Safe Fallback:** Enforces hard upstream timeouts (`8s` AI triage, `5s` geospatial lookup, `8s` follow-up chat) with deterministic rule-based fallback so responders are never blocked by model latency or outages.
+- **Verified Facility Discovery:** Non-blocking lookup of nearby hospitals, fire stations, police stations, and emergency services sourced strictly from verified geospatial data (zero fabricated addresses).
+- **Eval-Gated & Cost-Tracked:** Automated Phase 3 safety evaluation suite (`tests/evals/`) plus per-request stage latency and token-cost (`costUsd`) telemetry logged without PII.
 
 ---
 
-## 🏗️ Architecture Overview
+## System Architecture
 
-The application uses a **client-server architecture** where the React frontend sends requests to `/api/*` on a stateless Express backend. API keys (`GEMINI_API_KEY`) stay strictly server-side.
+The platform uses a **stateless client-server architecture**: the React workspace sends requests to `/api/*` on a hardened Express backend, keeping all AI provider keys strictly server-side behind a model-agnostic `AIProvider` interface.
 
 ```mermaid
 flowchart LR
     Browser["React 19 + Vite + Tailwind\n(Text / Voice / Image / GPS)"] -->|"/api/analyze\n/api/chat\n/api/health"| Server["Express API Server\n(Helmet, CORS, Pino, Rate Limit, Zod)"]
-    Server --> AIService["AI Service Abstraction\n(backend/src/services/aiService.ts)"]
-    AIService -->|"Structured JSON\nresponseSchema"| Gemini["Google Gemini 2.5 Flash"]
-    AIService -->|"Maps Grounding\n(Graceful Fallback)"| Maps["Nearby Emergency Facilities"]
+    Server --> Rules["Deterministic Safety Engine\n(triageRules.ts)"]
+    Server --> AIService["Model-Agnostic AI Adapter\n(backend/src/services/aiService.ts)"]
+    AIService -->|"Structured JSON\nresponseSchema"| LLM["Configured Multimodal LLM\n(Timeout-Bounded)"]
+    AIService -->|"Geospatial Lookup\n(Graceful Fallback)"| Geo["Nearby Emergency Facilities"]
 ```
 
 - **Documentation Hub:** [`docs/README.md`](./docs/README.md)
-- **Product & Architecture:** [`docs/PRODUCT.md`](./docs/PRODUCT.md) · [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) · [`docs/ROADMAP.md`](./docs/ROADMAP.md)
+- **Product Spec & Roadmap:** [`docs/PRODUCT.md`](./docs/PRODUCT.md) · [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) · [`docs/ROADMAP.md`](./docs/ROADMAP.md)
 - **Architecture Decision Records:** [`docs/ADRs/`](./docs/ADRs/README.md)
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```text
 rapidresponseai/
@@ -53,14 +55,17 @@ rapidresponseai/
 ├── .github/workflows/        # CI (ci.yml) and tag-based Release (release.yml) pipelines
 ├── docs/
 │   ├── README.md             # Documentation index and ownership standards
-│   ├── PRODUCT.md            # Concise product spec, personas, capabilities & SLOs
+│   ├── PRODUCT.md            # Product specification, personas, capabilities, SLOs & unit economics
 │   ├── ARCHITECTURE.md       # System architecture & safety pipeline
 │   ├── ROADMAP.md            # Delivery phases & AI safety evaluation gates
 │   └── ADRs/                 # Architecture Decision Records (001–004)
 ├── backend/                  # Active strict TypeScript Express backend (src/ -> compiled to dist/)
 ├── frontend/                 # Active React 19 + Vite + TypeScript client workspace (builds to dist/)
-├── infra/k8s/                # Deferred Kubernetes manifest placeholders (empty; unused in CI)
-├── tests/                    # Vitest unit, Supertest API integration, and React component tests
+├── infra/k8s/                # Deferred Kubernetes manifest placeholders (unused in CI)
+├── tests/
+│   ├── evals/                # Phase 3 Golden EHS & safety evaluation fixtures and runner
+│   ├── server/               # Backend unit & Supertest API integration tests
+│   └── components/           # React Testing Library UI & service tests
 ├── Dockerfile                # Multi-stage Node 20 Alpine production container
 ├── CHANGELOG.md              # Keep a Changelog release history
 ├── CONTRIBUTING.md           # Branching, Conventional Commits, and PR checklist
@@ -69,12 +74,12 @@ rapidresponseai/
 
 ---
 
-## 🚀 Local Quickstart
+## Local Quickstart
 
 ### Prerequisites
 - [Node.js](https://nodejs.org/) **v20+**
 - [pnpm](https://pnpm.io/) **v9+** (`corepack enable`)
-- A [Google Gemini API Key](https://aistudio.google.com/apikey)
+- An API key for the configured backend AI adapter (`GEMINI_API_KEY` for the default provider)
 
 ### 1. Clone & Install
 ```bash
@@ -87,9 +92,9 @@ pnpm install --frozen-lockfile
 ```bash
 cp .env.example .env
 ```
-Add your key to `.env` (never commit `.env`):
+Set your server-side provider key in `.env` (never commit `.env`):
 ```env
-GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_API_KEY=your_provider_api_key_here
 ```
 
 ### 3. Run Locally (Development)
@@ -101,43 +106,43 @@ Open **http://localhost:5173** in your browser.
 
 ### 4. Test, Typecheck & Build
 ```bash
-pnpm run typecheck      # TypeScript compiler check
-pnpm run test           # Vitest unit, API integration, and React component tests
+pnpm run typecheck      # TypeScript compiler check (frontend + backend)
+pnpm run test           # Vitest unit, API integration, React UI, and Golden Safety Evals
 pnpm run test:coverage  # Vitest run with v8 coverage report
 pnpm run build          # Frontend TypeScript check + Vite bundle + backend TypeScript build
 ```
-*(On Windows PowerShell if `pnpm`/`npm.ps1` execution policy is restricted, use `npm.cmd test`, `npm.cmd run test:coverage`, and `npm.cmd run dev`.)*
+*(On Windows PowerShell if `pnpm`/`npm.ps1` execution policy is restricted, use `npm.cmd run typecheck`, `npm.cmd test`, and `npm.cmd run build`.)*
 
-### 5. Run with Docker (Optional, No Kubernetes Required)
+### 5. Run with Docker (Optional)
 ```bash
 docker build -t rapidresponseai .
-docker run --rm -p 8080:8080 -e GEMINI_API_KEY="your_key_here" rapidresponseai
+docker run --rm -p 8080:8080 -e GEMINI_API_KEY="your_provider_api_key_here" rapidresponseai
 ```
-Open **http://localhost:8080** (Express serves both the built `dist/` SPA and `/api/*`; health probe available at `GET /api/health`).
+Open **http://localhost:8080** (Express serves both the built `dist/` SPA and `/api/*`; health probe at `GET /api/health`).
 
 ---
 
-## 🛡️ Engineering & Agent Governance
+## Engineering & Agent Governance
 
-All human contributors and AI agents must follow [`AGENTS.md`](./AGENTS.md):
-- **Code Documentation:** Google-style docstrings and *why-focused* inline comments on all files.
+All contributors and coding agents must follow [`AGENTS.md`](./AGENTS.md):
+- **Code Documentation:** Google-style docstrings and *why-focused* inline comments on all modules.
 - **Git & Commits:** Feature-branch PR workflow targeting `main` with Conventional Commits (`feat:`, `fix:`, `docs:`, `infra:`, `test:`).
-- **Safety-First AI Rules:** Strict `< 5s` triage latency budget, schema-validated structured JSON outputs, deterministic emergency-services escalation (`112`/`911`/`108`/`999`) for critical trauma/fire, and zero hallucinated medical/legal claims.
+- **Safety-First AI Rules:** `< 5s` triage P95 target, Zod-validated structured outputs, deterministic emergency escalation (`112`/`911`/`108`/`999`), and zero hallucinated medical/legal claims.
 - **Definition of Done:** Every code change must update tests and documentation before completion.
 
 ---
 
-## 🗺️ Roadmap
+## Roadmap
 
 See [`docs/ROADMAP.md`](./docs/ROADMAP.md) for exit criteria and AI safety evaluation gates:
 
-- **Phase 1 — Repository & Agent Governance (Complete):** `AGENTS.md`, `.agents/skills/`, `docs/ARCHITECTURE.md`, `docs/ADRs/`, CI/Release workflows, and Phase 2+ directory scaffolding (`backend/`, `frontend/`, deferred `infra/k8s/`).
-- **Phase 2 — Core Safety Hardening & Testing (Complete):** Deterministic emergency-services escalation and fallback (`server/triageRules.mjs`), bounded timeouts (`8s`/`5s`/`8s`), strict Zod AI validation, 2-tap triage UX, and 34 Vitest/Supertest/Testing Library tests.
-- **Phase 3 — Modularization & Safety Evals (In Progress):** Backend and frontend modularized under `backend/` and `frontend/`; next: golden safety evaluation dataset and stage-latency telemetry.
-- **Phase 4 — Multi-Provider Resilience & Kubernetes (Planned):** Secondary AI provider failover, hardened `infra/k8s/` activation (`k8s-deploy-guard`), and production SLO alerting.
+- **Phase 1 — Repository & Agent Governance (Complete):** `AGENTS.md`, `.agents/skills/`, `docs/ARCHITECTURE.md`, `docs/ADRs/`, CI/Release workflows, and modular workspace scaffolds.
+- **Phase 2 — Core Safety Hardening & Testing (Complete):** Deterministic emergency escalation and fallback (`backend/src/services/triageRules.ts`), bounded timeouts (`8s`/`5s`/`8s`), strict Zod validation, 2-tap triage UX, and Vitest/Supertest/RTL suite.
+- **Phase 3 — Safety Evals, Confidence & Multilingual (In Progress):** Golden EHS safety eval harness (`tests/evals/`), confidence/clarifier schema, stage-latency + token-cost telemetry, and trust-first UI updates.
+- **Phase 4 — EHS Middleware & Resilience (Planned):** EHS responder dispatch webhook & incident report export, site-SOP RAG with citations, secondary AI failover, and hardened `infra/k8s/` activation (`k8s-deploy-guard`).
 
 ---
 
-## 📜 License
+## License
 
 MIT License — see [LICENSE](./LICENSE).
