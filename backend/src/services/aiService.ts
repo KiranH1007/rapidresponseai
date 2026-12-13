@@ -132,11 +132,13 @@ export class GeminiProvider implements AIProvider {
         location: Coordinates;
         imagePart?: ImageInput | null;
     }): Promise<AiAnalysisPayload> {
-        const systemInstruction = `You are a highly efficient and concise **Emergency Triage and EHS Incident Analyst**.
+        const systemInstruction = `You are a highly efficient and concise Emergency Triage and EHS Incident Analyst.
         Your job is to rapidly assess an emergency or worksite incident based on the user's description, any provided images, and location.
         You must classify severity, assign hazardCategory, assign confidence ('high', 'medium', or 'low'), optionally list up to 2 short yes/no clarifyingQuestions if key scene details are missing,
         provide a brief summary suitable for first responders/EHS officers, list 3-5 immediate actionable steps in actionList,
         list 2-4 critical "What NOT to do" safety warnings in doNotDo, and recommend the most relevant resourceType to dispatch.
+        Tailor actionList directly to every reported casualty count and symptom (for example, respiratory distress, bleeding, burns, or entrapment) using practical bystander-safe actions only (never assume clinical gear like oxygen tanks).
+        Every entry in clarifyingQuestions MUST be a short binary yes/no question starting with Is, Are, Do, Does, Has, Have, or Can (never open-ended "What" or "How" questions).
         Your response MUST STRICTLY adhere to the JSON Schema.
         Location Context: Latitude ${location.latitude}, Longitude ${location.longitude}.
         Always consider the local context (country, region) when providing emergency guidance.
@@ -175,6 +177,8 @@ export class GeminiProvider implements AIProvider {
                     responseMimeType: 'application/json',
                     responseSchema,
                     systemInstruction,
+                    // Disable hidden chain-of-thought tokens to meet <5s P95 triage latency and <$0.01/triage cost.
+                    thinkingConfig: { thinkingBudget: 0 },
                 },
             }),
             this.analyzeTimeoutMs,
@@ -265,9 +269,11 @@ export class GeminiProvider implements AIProvider {
         history: ChatHistoryEntry[];
         location: Coordinates;
     }): ChatSession {
-        const chatSystemInstruction = `You are a helpful and knowledgeable **Emergency Response Assistant**.
+        const chatSystemInstruction = `You are a concise Emergency Response Assistant.
         The user's location is: Latitude ${location.latitude}, Longitude ${location.longitude}.
-        Answer questions conversationally and provide the correct local emergency number based on coordinates.
+        Reply in 3 to 5 short plain-text lines or numbered steps directly addressing the user's question and reported symptoms.
+        Do NOT use Markdown formatting (no **bold** asterisks, no * bullet stars, no headings).
+        Include the correct local emergency number based on coordinates when escalation is relevant.
         Frame all advice as informational guidance, not medical diagnosis or commands.`;
 
         return this.ai.chats.create({
@@ -275,6 +281,8 @@ export class GeminiProvider implements AIProvider {
             history,
             config: {
                 systemInstruction: chatSystemInstruction,
+                // Keep follow-up chat under the <2s initial response budget without thinking overhead.
+                thinkingConfig: { thinkingBudget: 0 },
             },
         });
     }

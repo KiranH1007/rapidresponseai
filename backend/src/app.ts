@@ -344,17 +344,26 @@ export function createApp(options: CreateAppOptions = {}): Express {
                     chatTimeoutMs,
                     'AI follow-up chat'
                 );
-                const updatedHistory = await chat.getHistory();
+                const modelReplyText =
+                    chatResponse.text?.trim() ||
+                    'Please contact local emergency services immediately if anyone is in danger.';
+                // Build clean text-only history deterministically so SDK thought/metadata parts
+                // never fail chatRequestSchema validation on subsequent follow-up turns.
+                const updatedHistory = [
+                    ...aiHistory,
+                    { role: 'user' as const, parts: [{ text: message }] },
+                    { role: 'model' as const, parts: [{ text: modelReplyText }] },
+                ];
 
                 const latencyMs = Date.now() - startTime;
                 logger.info({
                     correlationId: req.correlationId,
                     action: 'chat_complete',
-                    responseLength: chatResponse.text?.length || 0,
+                    responseLength: modelReplyText.length,
                     latencyMs,
                 }, `Chat response in ${latencyMs}ms`);
 
-                res.json({ text: chatResponse.text, aiHistory: updatedHistory });
+                res.json({ text: modelReplyText, aiHistory: updatedHistory });
             } catch (error) {
                 const err = error as Error & { code?: string };
                 if (err.code === 'ETIMEDOUT') {

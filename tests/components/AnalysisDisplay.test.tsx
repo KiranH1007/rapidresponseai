@@ -142,4 +142,35 @@ describe('AnalysisDisplay', () => {
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Chemical / Hazmat'));
     expect(screen.getByRole('button', { name: /ehs report copied!/i })).toBeInTheDocument();
   });
+
+  it('uses calm slate styling on Minor severity and amber border on Critical without loud red block', () => {
+    const { rerender } = render(
+      <AnalysisDisplay
+        result={{ ...sampleResult, severity: 'Minor' }}
+        onReset={vi.fn()}
+        chatHistory={[]}
+        onSendMessage={vi.fn()}
+        isChatLoading={false}
+      />
+    );
+
+    const minorLink = screen.getByRole('link', { name: /call emergency \(112\)/i });
+    expect(minorLink).toHaveClass('bg-slate-700/80');
+    expect(minorLink).not.toHaveClass('bg-red-600');
+    expect(screen.getByText(/estimated from gps/i)).toBeInTheDocument();
+
+    rerender(
+      <AnalysisDisplay
+        result={{ ...sampleResult, severity: 'Critical' }}
+        onReset={vi.fn()}
+        chatHistory={[]}
+        onSendMessage={vi.fn()}
+        isChatLoading={false}
+      />
+    );
+
+    const criticalLink = screen.getByRole('link', { name: /call emergency \(112\)/i });
+    expect(criticalLink).toHaveClass('bg-amber-500/15');
+    expect(criticalLink).not.toHaveClass('bg-red-600');
+  });
 });

@@ -133,21 +133,50 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
     setTimeout(() => setExportStatus(null), 2500);
   };
 
+  const isUrgentEscalation =
+    result.severity === 'Critical' || result.severity === 'Severe' || Boolean(result.isFallback);
+
   return (
     <div className="flex flex-col h-full">
-      <div className="p-4 sm:p-6 md:p-8 animate-fade-in flex-grow">
-        <div className="text-center mb-6">
-          <h2 className="text-2xl sm:text-3xl font-bold text-white">Analysis Complete</h2>
-          <p className="mt-1 text-slate-400">
-            Immediate triage assessment and stabilization guidance.
-          </p>
+      <div className="p-4 sm:p-6 animate-fade-in flex-grow space-y-5">
+        {/* Compact header + severity/confidence/hazard status pills */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-700/80 pb-4">
+          <h2 className="text-xl sm:text-2xl font-bold text-white">Analysis Complete</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className={`inline-flex items-center px-3 py-1 border rounded-full text-sm font-bold ${severityClass}`}>
+              <AlertTriangleIcon className="h-4 w-4 mr-1.5" />
+              {result.severity}
+            </div>
+            {confidenceInfo && (
+              <span
+                data-testid="confidence-badge"
+                className={`inline-flex items-center px-3 py-1 border rounded-full text-xs font-semibold ${confidenceInfo.badgeClass}`}
+              >
+                {confidenceInfo.label}
+              </span>
+            )}
+            {hazardLabel && (
+              <span
+                data-testid="hazard-badge"
+                className="inline-flex items-center px-3 py-1 border border-slate-600 bg-slate-700/60 text-slate-300 rounded-full text-xs font-medium"
+              >
+                Hazard: {hazardLabel}
+              </span>
+            )}
+          </div>
         </div>
+
+        {confidenceInfo?.guidance && (
+          <p className="text-xs sm:text-sm text-red-300 bg-red-950/30 border border-red-500/40 rounded-lg px-3 py-2" role="note">
+            {confidenceInfo.guidance}
+          </p>
+        )}
 
         {/* Deterministic safety fallback banner when AI timed out or was unavailable */}
         {result.isFallback && (
           <div
             role="status"
-            className="mb-6 p-4 rounded-lg bg-amber-500/15 border border-amber-500/60 text-amber-200 text-sm"
+            className="p-3.5 rounded-lg bg-amber-500/15 border border-amber-500/60 text-amber-200 text-sm"
           >
             <p className="font-semibold">Safety Fallback Mode Active</p>
             <p className="mt-1 text-amber-100/90">
@@ -156,86 +185,29 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
           </div>
         )}
 
-        {/* One-tap Emergency Call, Location Share & EHS Report Export Actions */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
-          <a
-            href={`tel:${emergencyNumber}`}
-            className="min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold shadow-md transition-colors"
-          >
-            <SirenIcon className="h-5 w-5" />
-            <span>Call Emergency ({emergencyNumber})</span>
-          </a>
-          <button
-            type="button"
-            onClick={handleShareLocation}
-            className="min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-semibold shadow-md transition-colors"
-          >
-            <ExternalLinkIcon className="h-5 w-5" />
-            <span>{shareStatus || 'Share Location & Summary'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportEhsReport}
-            className="min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-500 text-slate-100 font-semibold shadow-md transition-colors"
-          >
-            <ClipboardCheckIcon className="h-5 w-5 text-cyan-300" />
-            <span>{exportStatus || 'Export EHS Report'}</span>
-          </button>
-        </div>
-
-        <div className="space-y-6">
+        {/* User-first triage flow: 1. Summary -> 2. Immediate Actions -> 3. What NOT to Do -> 4. Calm Emergency & Handoff Bar */}
+        <div className="space-y-4">
           <div>
-            <h3 className="text-lg font-semibold text-cyan-300 mb-2">Severity Assessment</h3>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className={`inline-flex items-center px-4 py-2 border rounded-full text-lg font-bold ${severityClass}`}>
-                <AlertTriangleIcon className="h-6 w-6 mr-2" />
-                {result.severity}
-              </div>
-              {confidenceInfo && (
-                <span
-                  data-testid="confidence-badge"
-                  className={`inline-flex items-center px-3 py-1.5 border rounded-full text-sm font-semibold ${confidenceInfo.badgeClass}`}
-                >
-                  {confidenceInfo.label}
-                </span>
-              )}
-              {hazardLabel && (
-                <span
-                  data-testid="hazard-badge"
-                  className="inline-flex items-center px-3 py-1.5 border border-slate-500 bg-slate-700/70 text-slate-200 rounded-full text-sm font-medium"
-                >
-                  Hazard: {hazardLabel}
-                </span>
-              )}
-            </div>
-            {confidenceInfo?.guidance && (
-              <p className="mt-2 text-xs sm:text-sm text-red-300" role="note">
-                {confidenceInfo.guidance}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <div className="flex justify-between items-center mb-2">
-              <h3 className="text-lg font-semibold text-cyan-300">Summary for First Responders</h3>
+            <div className="flex justify-between items-center mb-1.5">
+              <h3 className="text-base font-semibold text-cyan-300">Summary for First Responders</h3>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="flex items-center gap-2 px-3 py-1 text-xs bg-slate-700 hover:bg-slate-600 rounded-md transition-colors text-slate-300"
+                className="flex items-center gap-1.5 px-2.5 py-1 text-xs bg-slate-700 hover:bg-slate-600 rounded-md transition-colors text-slate-300"
               >
-                <CopyIcon className="h-4 w-4" />
+                <CopyIcon className="h-3.5 w-3.5" />
                 {isCopied ? 'Copied!' : 'Copy'}
               </button>
             </div>
-            <p className="bg-slate-700/50 p-4 rounded-md text-slate-300 border border-slate-600">{result.summary}</p>
+            <p className="bg-slate-700/40 p-3.5 rounded-md text-sm sm:text-base text-slate-200 border border-slate-600/80">{result.summary}</p>
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold text-cyan-300 mb-2 flex items-center">
-              <ClipboardCheckIcon className="h-6 w-6 mr-2" />
+            <h3 className="text-base font-semibold text-cyan-300 mb-1.5 flex items-center">
+              <ClipboardCheckIcon className="h-5 w-5 mr-2" />
               Immediate Actions to Take
             </h3>
-            <ol className="list-decimal list-inside space-y-2 pl-2 text-slate-200 bg-slate-700/50 p-4 rounded-md border border-slate-600">
+            <ol className="list-decimal list-inside space-y-1.5 pl-2 text-sm sm:text-base text-slate-200 bg-slate-700/40 p-3.5 rounded-md border border-slate-600/80">
               {result.actionList.map((action, index) => (
                 <li key={index}>{action}</li>
               ))}
@@ -244,11 +216,11 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
 
           {result.doNotDo && result.doNotDo.length > 0 && (
             <div aria-label="What not to do warnings">
-              <h3 className="text-lg font-semibold text-red-400 mb-2 flex items-center">
-                <AlertTriangleIcon className="h-6 w-6 mr-2" />
+              <h3 className="text-base font-semibold text-red-400 mb-1.5 flex items-center">
+                <AlertTriangleIcon className="h-5 w-5 mr-2" />
                 What NOT to Do
               </h3>
-              <ul className="list-disc list-inside space-y-2 pl-2 text-red-200 bg-red-950/40 p-4 rounded-md border border-red-500/50">
+              <ul className="list-disc list-inside space-y-1.5 pl-2 text-sm sm:text-base text-red-200 bg-red-950/35 p-3.5 rounded-md border border-red-500/40">
                 {result.doNotDo.map((warning, index) => (
                   <li key={index}>{warning}</li>
                 ))}
@@ -256,32 +228,70 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
             </div>
           )}
 
-          <div>
-            <h3 className="text-lg font-semibold text-cyan-300 mb-2 flex items-center">
-              {resourceInfo.icon}
-              {resourceInfo.title}
-            </h3>
-            <div className="space-y-3">
-              {result.nearbyResources.length > 0 ? result.nearbyResources.map((resource, index) => (
-                <a
-                  key={index}
-                  href={resource.uri}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block bg-slate-700/50 p-3 rounded-md border border-slate-600 hover:bg-slate-700/80 hover:border-cyan-500/50 transition-all group"
-                >
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p className="font-semibold text-slate-100">{resource.title}</p>
-                    </div>
-                    <ExternalLinkIcon className="h-5 w-5 text-slate-500 group-hover:text-cyan-400 transition-colors" />
-                  </div>
-                </a>
-              )) : (
-                <p className="text-slate-400 text-sm bg-slate-700/50 p-3 rounded-md border border-slate-600">Could not find nearby resources.</p>
-              )}
+          {/* Calm Emergency Call + Share & EHS Report Handoff Controls */}
+          <div className="rounded-lg bg-slate-900/50 border border-slate-700 p-3 space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <a
+                href={`tel:${emergencyNumber}`}
+                className={`min-h-[42px] flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold border transition-colors ${
+                  isUrgentEscalation
+                    ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/60 text-amber-200'
+                    : 'bg-slate-700/80 hover:bg-slate-700 border-slate-500 text-slate-100'
+                }`}
+              >
+                <SirenIcon className="h-4 w-4" />
+                <span>Call Emergency ({emergencyNumber})</span>
+              </a>
+              <button
+                type="button"
+                onClick={handleShareLocation}
+                className="min-h-[42px] flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700/70 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-medium transition-colors"
+              >
+                <ExternalLinkIcon className="h-4 w-4 text-cyan-300" />
+                <span>{shareStatus || 'Share Location & Summary'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportEhsReport}
+                className="min-h-[42px] flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700/70 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-medium transition-colors"
+              >
+                <ClipboardCheckIcon className="h-4 w-4 text-cyan-300" />
+                <span>{exportStatus || 'Export EHS Report'}</span>
+              </button>
             </div>
+            <p className="text-[11px] text-slate-400">
+              Emergency number ({emergencyNumber}) is estimated from GPS — dial your local emergency line if different (e.g., 911, 112, 999, 108).
+            </p>
           </div>
+
+          {result.nearbyResources.length > 0 ? (
+            <div>
+              <h3 className="text-base font-semibold text-cyan-300 mb-1.5 flex items-center">
+                {resourceInfo.icon}
+                {resourceInfo.title}
+              </h3>
+              <div className="space-y-2">
+                {result.nearbyResources.map((resource, index) => (
+                  <a
+                    key={index}
+                    href={resource.uri}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block bg-slate-700/40 p-3 rounded-md border border-slate-600/80 hover:bg-slate-700/80 hover:border-cyan-500/50 transition-all group"
+                  >
+                    <div className="flex justify-between items-center">
+                      <p className="font-semibold text-slate-100 text-sm sm:text-base">{resource.title}</p>
+                      <ExternalLinkIcon className="h-4 w-4 text-slate-500 group-hover:text-cyan-400 transition-colors" />
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-slate-400 text-xs">
+              {resourceInfo.title}: No grounded nearby facility links returned for these coordinates.
+            </p>
+          )}
         </div>
       </div>
 

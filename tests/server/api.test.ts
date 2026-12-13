@@ -234,6 +234,42 @@ describe('Express API Integration', () => {
             expect(res.status).toBe(504);
             expect(res.body.error).toMatch(/timed out/i);
         });
+
+        it('returns clean multi-turn aiHistory across consecutive chat requests', async () => {
+            const sendMessageMock = vi
+                .fn()
+                .mockResolvedValueOnce({ text: 'Keep clear of the panel.' })
+                .mockResolvedValueOnce({ text: 'Lay the person flat and keep warm.' });
+            const mockAi: AIProvider = {
+                name: 'mock',
+                analyzeEmergency: vi.fn(),
+                createChatSession: () => ({
+                    sendMessage: sendMessageMock,
+                    // Simulate SDK returning non-text/empty history so app must construct clean text-only turns
+                    getHistory: async () => [],
+                }),
+            };
+            const app = createApp({ aiService: mockAi, logger: silentLogger, enableRateLimit: false });
+
+            const turn1 = await request(app)
+                .post('/api/chat')
+                .send({ message: 'Power is off?', aiHistory: [], location: sampleLocation });
+
+            expect(turn1.status).toBe(200);
+            expect(turn1.body.aiHistory).toHaveLength(2);
+
+            const turn2 = await request(app)
+                .post('/api/chat')
+                .send({
+                    message: 'one person in shock',
+                    aiHistory: turn1.body.aiHistory,
+                    location: sampleLocation,
+                });
+
+            expect(turn2.status).toBe(200);
+            expect(turn2.body.text).toBe('Lay the person flat and keep warm.');
+            expect(turn2.body.aiHistory).toHaveLength(4);
+        });
     });
 
     describe('Security middleware', () => {

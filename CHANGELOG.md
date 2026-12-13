@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Fixed multi-turn `/api/chat` history serialization (`backend/src/app.ts`), disabled hidden thinking token overhead (`thinkingBudget: 0`) to keep triage & chat latency bounded (`backend/src/services/aiService.ts`), and surfaced backend chat error messages in `frontend/src/services/geminiService.ts`
+- Replaced loud red emergency CTA with a calm GPS-explained handoff bar (`AnalysisDisplay.tsx`), tightened output layout priority (Summary -> Actions -> What NOT to Do -> Handoff), added safe inline formatting and binary-vs-open clarifying question chip handling in `FollowUpChat`, and refined `GeminiProvider` prompts for symptom-specific bystander steps and plain-text chat replies (`backend/src/services/aiService.ts`)
 - Upgraded `docs/PRODUCT.md` into an authoritative Technical PM specification focused on a global Industrial/Construction EHS & multilingual triage middleware wedge, confidence/HITL guardrails, and `< $0.01/triage` unit economics
 - Refined `README.md`, `docs/PRODUCT.md`, and `docs/ROADMAP.md` to enforce vendor-neutral, model-agnostic product positioning, align Phase 3–4 with the Golden EHS safety eval harness and cost telemetry, and fix the stale `server/triageRules.mjs` reference in `README.md`
 

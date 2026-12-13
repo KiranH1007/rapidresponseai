@@ -80,7 +80,10 @@ const App: React.FC = () => {
       }
     } catch (err) {
       console.error("Failed to send chat message:", err);
-      const errorMessage = "Sorry, I encountered an error. Please try again.";
+      const errorMessage =
+        err instanceof Error && err.message && err.message !== 'Chat request failed'
+          ? err.message
+          : "Sorry, I encountered an error. Please try again.";
       setChatHistory(prev => {
           const newHistory = [...prev];
           if (newHistory.length > 0) {

@@ -71,4 +71,36 @@ describe('FollowUpChat', () => {
     );
     expect(yesChip).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('renders Reply in chat for open-ended questions and strips raw markdown stars in messages', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <FollowUpChat
+        history={[
+          {
+            role: 'model',
+            text: '**Prepare for Responders:**\n* State **chemical incident** clearly.',
+          },
+        ]}
+        onSendMessage={vi.fn()}
+        isLoading={false}
+        clarifyingQuestions={['What specific chemical was spilled?']}
+      />
+    );
+
+    expect(screen.queryByText(/\*\*/)).not.toBeInTheDocument();
+    expect(screen.getByText('Prepare for Responders:')).toHaveProperty('tagName', 'STRONG');
+    expect(screen.getByText(/• State/)).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', { name: /answer "what specific chemical was spilled\?": yes/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /reply to "what specific chemical was spilled\?" in chat/i })
+    );
+    const input = screen.getByPlaceholderText(/ask a question/i) as HTMLInputElement;
+    expect(input.value).toBe('Regarding "What specific chemical was spilled?": ');
+  });
 });
