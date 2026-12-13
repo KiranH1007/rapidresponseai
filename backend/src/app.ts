@@ -5,6 +5,9 @@
  * binding so integration tests can exercise routes in-process via Supertest.
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express, { type Express, type NextFunction, type Response } from 'express';
 import helmet from 'helmet';
@@ -41,7 +44,7 @@ import type {
  * Builds and configures the Express application instance.
  *
  * Args:
- *     options (CreateAppOptions): Dependency overrides (`aiService`, `logger`, `enableRateLimit`, `chatTimeoutMs`).
+ *     options (CreateAppOptions): Dependency overrides (`aiService`, `logger`, `enableRateLimit`, `chatTimeoutMs`, `staticDir`).
  *
  * Returns:
  *     Express: Configured Express application.
@@ -52,31 +55,60 @@ export function createApp(options: CreateAppOptions = {}): Express {
         logger = defaultLogger,
         enableRateLimit = true,
         chatTimeoutMs = Number(process.env.AI_CHAT_TIMEOUT_MS || DEFAULT_CHAT_TIMEOUT_MS),
+        staticDir,
     } = options;
 
     const app = express();
 
+    // Trust Cloud Run's Google Front End proxy so req.ip and req.protocol stay accurate.
+    app.set('trust proxy', 1);
+
     // ─── Security (Section 15.2) ────────────────────────────────────────────
-    app.use(helmet());
+    const defaultCspDirectives = helmet.contentSecurityPolicy.getDefaultDirectives();
+    app.use(helmet({
+        contentSecurityPolicy: {
+            directives: {
+                ...defaultCspDirectives,
+                // Allow blob: URLs created by URL.createObjectURL() for scene photo previews.
+                'img-src': ["'self'", 'data:', 'blob:'],
+                // Avoid breaking local HTTP container runs; Cloud Run enforces HTTPS at the edge.
+                'upgrade-insecure-requests': null,
+            },
+        },
+    }));
 
     // ─── Body Parser ────────────────────────────────────────────────────────
     // Cap payload at 50 MB to reject oversized camera RAW uploads before base64 decoding.
     app.use(express.json({ limit: '50mb' }));
 
-    // ─── CORS — restricted to known origins ─────────────────────────────────
+    // ─── CORS — restricted to known origins + same-origin SPA calls ─────────
     const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3001')
         .split(',')
         .map((origin) => origin.trim())
         .filter(Boolean);
 
-    app.use(cors({
-        origin: (origin, callback) => {
-            if (!origin || allowedOrigins.includes(origin)) {
-                callback(null, true);
-            } else {
-                callback(new Error('Not allowed by CORS'));
+    app.use(cors((req, callback) => {
+        const origin = req.headers.origin;
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, { origin: true });
+            return;
+        }
+
+        // Browsers send an Origin header on same-origin POST requests; allow matching Host
+        // so the SPA served by Express works on any Cloud Run URL without hardcoding it.
+        const requestHost = req.headers.host;
+        if (requestHost) {
+            try {
+                if (new URL(origin).host === requestHost) {
+                    callback(null, { origin: true });
+                    return;
+                }
+            } catch {
+                // Fall through to reject malformed Origin headers.
             }
-        },
+        }
+
+        callback(new Error('Not allowed by CORS'));
     }));
 
     // ─── Correlation ID + Request Logging ───────────────────────────────────
@@ -300,6 +332,37 @@ export function createApp(options: CreateAppOptions = {}): Express {
             }
         }
     );
+
+    // ─── Unmatched API Routes — return JSON 404 before SPA fallback ─────────
+    app.use('/api', (_req, res: Response) => {
+        res.status(404).json({ error: 'API endpoint not found' });
+    });
+
+    // ─── Production Static SPA Serving ──────────────────────────────────────
+    const currentDir = path.dirname(fileURLToPath(import.meta.url));
+    const defaultStaticDir = path.resolve(currentDir, '../../dist');
+    const resolvedStaticDir = staticDir === false
+        ? null
+        : (staticDir || (fs.existsSync(path.join(defaultStaticDir, 'index.html')) ? defaultStaticDir : null));
+
+    if (resolvedStaticDir) {
+        // Cache hashed Vite asset bundles long-term while forcing revalidation on index.html.
+        app.use(express.static(resolvedStaticDir, {
+            index: false,
+            setHeaders: (res, filePath) => {
+                if (filePath.endsWith(`${path.sep}index.html`) || filePath.endsWith('/index.html')) {
+                    res.setHeader('Cache-Control', 'no-cache');
+                } else if (filePath.includes(`${path.sep}assets${path.sep}`) || filePath.includes('/assets/')) {
+                    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+                }
+            },
+        }));
+
+        app.get('*', (_req, res: Response) => {
+            res.setHeader('Cache-Control', 'no-cache');
+            res.sendFile(path.join(resolvedStaticDir, 'index.html'));
+        });
+    }
 
     // ─── Global Error Handler — must be LAST middleware ──────────────────────
     app.use(globalErrorHandler);

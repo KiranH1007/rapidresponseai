@@ -111,9 +111,9 @@ pnpm run build          # Frontend TypeScript check + Vite bundle + backend Type
 ### 5. Run with Docker (Optional, No Kubernetes Required)
 ```bash
 docker build -t rapidresponseai .
-docker run --rm -p 3000:3000 -e GEMINI_API_KEY="your_key_here" rapidresponseai
+docker run --rm -p 8080:8080 -e GEMINI_API_KEY="your_key_here" rapidresponseai
 ```
-Open **http://localhost:3000** (health probe available at `GET /api/health`).
+Open **http://localhost:8080** (Express serves both the built `dist/` SPA and `/api/*`; health probe available at `GET /api/health`).
 
 ---
 

@@ -1,56 +1,59 @@
 # ---- Builder Stage ----
-# This stage builds the frontend application
+# Compiles the React/Vite frontend (dist/) and strict TypeScript Express backend (backend/dist/)
 FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Install pnpm
-RUN npm install -g pnpm
+# Pin pnpm v9 via Node's built-in Corepack to match CI and prevent non-deterministic CLI drift
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && corepack prepare pnpm@9 --activate
 
-# Copy dependency definition files
+# Copy dependency manifests first to preserve Docker layer caching across source-only edits
 COPY package.json pnpm-lock.yaml ./
 
-# Install all dependencies (including devDependencies for the build)
-# Using --frozen-lockfile for reproducible builds
+# Install all dependencies (including devDependencies needed by Vite and tsc)
 RUN pnpm install --frozen-lockfile
 
-# Copy the rest of the application source code
+# Copy workspace source filtered by .dockerignore
 COPY . .
 
-# Build the frontend (Vite compiles React/TS into static assets in /dist)
-# NOTE: No API key is needed at build time. The frontend calls our Express
-# backend at /api/*, which holds the key server-side only.
+# Build frontend (dist/) and backend (backend/dist/); GEMINI_API_KEY is runtime-only
 RUN pnpm run build
 
 # ---- Production Stage ----
-# This stage creates the final, smaller image
+# Minimal non-root runtime image shipped to Cloud Run
 FROM node:20-alpine AS production
 
 WORKDIR /app
 
-# Install pnpm
-RUN npm install -g pnpm
+# Enable production mode for Express & Pino structured JSON logging; default PORT to Cloud Run's 8080
+ENV NODE_ENV=production \
+    PORT=8080 \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
-# Copy dependency definition files
+# Copy dependency manifests and install production-only packages, then prune package caches
 COPY package.json pnpm-lock.yaml ./
+RUN corepack enable && corepack prepare pnpm@9 --activate && \
+    pnpm install --prod --frozen-lockfile && \
+    pnpm store prune && \
+    rm -rf /root/.cache /tmp/*
 
-# Install only production dependencies
-RUN pnpm install --prod --frozen-lockfile
+# Copy built SPA assets and compiled backend owned by the non-root node user
+COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --from=builder --chown=node:node /app/backend/dist ./backend/dist
 
-# Copy built frontend assets and compiled backend from the builder stage
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/backend/dist ./backend/dist
+# Secrets (GEMINI_API_KEY) are injected at runtime via Cloud Run / Secret Manager, never baked in
 
-# The GEMINI_API_KEY is provided at RUNTIME, not build time.
-# Pass it via: docker run -e GEMINI_API_KEY=your_key ...
-# Or via your cloud provider's secret manager (e.g., Cloud Run + Secret Manager).
-# It is NEVER baked into the image.
-
-# Run as non-root user for container hardening
+# Drop root privileges before running the application process
 USER node
 
-# Expose the port (Express server)
-EXPOSE 3000
+# Document Cloud Run's default container port (runtime PORT env var always takes precedence)
+EXPOSE 8080
 
-# Start the Express backend server (which also serves the frontend static files)
-CMD ["node", "backend/dist/server.js"]
+# Lightweight Node health probe for local Docker/Compose; Cloud Run uses HTTP probes on /api/health
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 8080) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+
+# Exec-form PID 1 ensures SIGTERM reaches Node directly for graceful shutdown
+CMD ["node", "backend/dist/server.js"]
+

@@ -87,6 +87,7 @@ export interface CreateAppOptions {
     logger?: AppLogger;
     enableRateLimit?: boolean;
     chatTimeoutMs?: number;
+    staticDir?: string | false;
 }
 
 export interface TimeoutError extends Error {
