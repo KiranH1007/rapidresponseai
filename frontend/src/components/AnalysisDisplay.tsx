@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { AnalysisResult, ChatMessage, Location } from '../types';
+import type { AnalysisResult, ChatMessage, ConfidenceLevel, Location } from '../types';
 import { AlertTriangleIcon } from './icons/AlertTriangleIcon';
 import { ClipboardCheckIcon } from './icons/ClipboardCheckIcon';
 import { HospitalIcon } from './icons/HospitalIcon';
@@ -8,6 +8,7 @@ import { CopyIcon } from './icons/CopyIcon';
 import { ExternalLinkIcon } from './icons/ExternalLinkIcon';
 import { FireExtinguisherIcon } from './icons/FireExtinguisherIcon';
 import { SirenIcon } from './icons/SirenIcon';
+import { exportEhsIncidentReport, formatHazardCategory } from '../utils/incidentReport';
 
 interface AnalysisDisplayProps {
   result: AnalysisResult;
@@ -23,6 +24,26 @@ const severityStyles: Record<AnalysisResult['severity'], string> = {
   Moderate: 'bg-yellow-500/20 text-yellow-300 border-yellow-500',
   Severe: 'bg-orange-500/20 text-orange-300 border-orange-500',
   Critical: 'bg-red-500/20 text-red-300 border-red-500',
+};
+
+const confidenceMeta: Record<
+  ConfidenceLevel,
+  { label: string; badgeClass: string; guidance?: string }
+> = {
+  high: {
+    label: 'Confidence: High',
+    badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/60',
+  },
+  medium: {
+    label: 'Confidence: Medium',
+    badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/60',
+  },
+  low: {
+    label: 'Confidence: Low — Escalate',
+    badgeClass: 'bg-red-500/20 text-red-300 border-red-500/60',
+    guidance:
+      'Model certainty is low or scene details are ambiguous. Escalate to local emergency services or a site EHS officer immediately.',
+  },
 };
 
 const resourceInfoMap = {
@@ -53,8 +74,11 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
   const severityClass = severityStyles[result.severity] || 'bg-gray-500/20 text-gray-300';
   const [isCopied, setIsCopied] = useState(false);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
   const resourceInfo = resourceInfoMap[result.resourceType] || resourceInfoMap.Hospital;
   const emergencyNumber = result.emergencyNumber || '112';
+  const confidenceInfo = result.confidence ? confidenceMeta[result.confidence] : null;
+  const hazardLabel = result.hazardCategory ? formatHazardCategory(result.hazardCategory) : null;
 
   const handleCopy = async () => {
     if (navigator.clipboard?.writeText) {
@@ -97,6 +121,18 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
     }
   };
 
+  const handleExportEhsReport = async () => {
+    const outcome = await exportEhsIncidentReport({ result, location, chatHistory });
+    if (outcome === 'downloaded') {
+      setExportStatus('EHS Report Exported!');
+    } else if (outcome === 'copied') {
+      setExportStatus('EHS Report Copied!');
+    } else {
+      setExportStatus('Export Unavailable');
+    }
+    setTimeout(() => setExportStatus(null), 2500);
+  };
+
   return (
     <div className="flex flex-col h-full">
       <div className="p-4 sm:p-6 md:p-8 animate-fade-in flex-grow">
@@ -120,8 +156,8 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
           </div>
         )}
 
-        {/* One-tap Emergency Call & Location Share Actions */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+        {/* One-tap Emergency Call, Location Share & EHS Report Export Actions */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
           <a
             href={`tel:${emergencyNumber}`}
             className="min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold shadow-md transition-colors"
@@ -137,15 +173,46 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
             <ExternalLinkIcon className="h-5 w-5" />
             <span>{shareStatus || 'Share Location & Summary'}</span>
           </button>
+          <button
+            type="button"
+            onClick={handleExportEhsReport}
+            className="min-h-[48px] flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-500 text-slate-100 font-semibold shadow-md transition-colors"
+          >
+            <ClipboardCheckIcon className="h-5 w-5 text-cyan-300" />
+            <span>{exportStatus || 'Export EHS Report'}</span>
+          </button>
         </div>
 
         <div className="space-y-6">
           <div>
             <h3 className="text-lg font-semibold text-cyan-300 mb-2">Severity Assessment</h3>
-            <div className={`inline-flex items-center px-4 py-2 border rounded-full text-lg font-bold ${severityClass}`}>
-              <AlertTriangleIcon className="h-6 w-6 mr-2" />
-              {result.severity}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className={`inline-flex items-center px-4 py-2 border rounded-full text-lg font-bold ${severityClass}`}>
+                <AlertTriangleIcon className="h-6 w-6 mr-2" />
+                {result.severity}
+              </div>
+              {confidenceInfo && (
+                <span
+                  data-testid="confidence-badge"
+                  className={`inline-flex items-center px-3 py-1.5 border rounded-full text-sm font-semibold ${confidenceInfo.badgeClass}`}
+                >
+                  {confidenceInfo.label}
+                </span>
+              )}
+              {hazardLabel && (
+                <span
+                  data-testid="hazard-badge"
+                  className="inline-flex items-center px-3 py-1.5 border border-slate-500 bg-slate-700/70 text-slate-200 rounded-full text-sm font-medium"
+                >
+                  Hazard: {hazardLabel}
+                </span>
+              )}
             </div>
+            {confidenceInfo?.guidance && (
+              <p className="mt-2 text-xs sm:text-sm text-red-300" role="note">
+                {confidenceInfo.guidance}
+              </p>
+            )}
           </div>
 
           <div>
@@ -223,6 +290,7 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
           history={chatHistory}
           onSendMessage={onSendMessage}
           isLoading={isChatLoading}
+          clarifyingQuestions={result.clarifyingQuestions}
         />
       </div>
 

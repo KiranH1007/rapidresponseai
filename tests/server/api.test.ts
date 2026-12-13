@@ -72,7 +72,14 @@ describe('Express API Integration', () => {
                                 actionList: ['Call 112', 'Keep clear of smoke'],
                                 doNotDo: ['Do not move injured victims unless fire spreads'],
                                 resourceType: 'Ambulance',
+                                confidence: 'high',
+                                hazardCategory: 'Thermal_Fire',
+                                clarifyingQuestions: ['Is anyone trapped inside the vehicle?'],
                             }),
+                            usageMetadata: {
+                                promptTokenCount: 1200,
+                                candidatesTokenCount: 250,
+                            },
                         })
                         .mockResolvedValueOnce({
                             candidates: [
@@ -89,8 +96,9 @@ describe('Express API Integration', () => {
                 chats: { create: vi.fn() },
             };
 
+            const spyLogger: AppLogger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() };
             const aiService = createAIService({ aiClient: mockClient });
-            const app = createApp({ aiService, logger: silentLogger, enableRateLimit: false });
+            const app = createApp({ aiService, logger: spyLogger, enableRateLimit: false });
 
             const res = await request(app)
                 .post('/api/analyze')
@@ -101,10 +109,23 @@ describe('Express API Integration', () => {
 
             expect(res.status).toBe(200);
             expect(res.body.analysis.severity).toBe('Critical');
+            expect(res.body.analysis.confidence).toBe('high');
+            expect(res.body.analysis.hazardCategory).toBe('Thermal_Fire');
+            expect(res.body.analysis.clarifyingQuestions).toEqual(['Is anyone trapped inside the vehicle?']);
+            expect(res.body.analysis.usage).toBeUndefined();
             expect(res.body.analysis.doNotDo).toContain('Do not move injured victims unless fire spreads');
             expect(res.body.analysis.nearbyResources).toHaveLength(1);
             expect(res.body.analysis.isFallback).toBe(false);
             expect(res.body.analysis.emergencyNumber).toBe('112');
+            expect(spyLogger.info).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    action: 'analyze_complete',
+                    inputTokens: 1200,
+                    outputTokens: 250,
+                    fallbackUsed: false,
+                }),
+                expect.any(String)
+            );
         });
 
         it('falls back to deterministic safety rules when AI times out', async () => {

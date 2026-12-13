@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Upgraded `docs/PRODUCT.md` into an authoritative Technical PM specification focused on a global Industrial/Construction EHS & multilingual triage middleware wedge, confidence/HITL guardrails, and `< $0.01/triage` unit economics
+- Refined `README.md`, `docs/PRODUCT.md`, and `docs/ROADMAP.md` to enforce vendor-neutral, model-agnostic product positioning, align Phase 3–4 with the Golden EHS safety eval harness and cost telemetry, and fix the stale `server/triageRules.mjs` reference in `README.md`
+
 ### Added
+- Phase 3 Slice 2 UI (`frontend/`): Confidence & hazard category badges with low-confidence escalation guidance and 1-click Markdown EHS Incident Report export (`AnalysisDisplay.tsx`, `utils/incidentReport.ts`), 1-tap clarifying question quick-reply chips (`FollowUpChat.tsx`), and 1-tap worksite EHS hazard presets (`EmergencyForm.tsx`)
+- Phase 3 Golden EHS & Safety Evaluation Suite (`tests/evals/goldenCases.ts`, `tests/evals/safetyEval.test.ts`) verifying `100%` critical escalation recall, low-confidence escalation guard, malformed/adversarial safety recovery, and `< $0.01/triage` token cost bounds
+- Confidence tier (`confidence`), up to 2 `clarifyingQuestions`, `hazardCategory`, and industrial EHS critical escalation rules (`Electrical`, `Chemical_Hazmat`, `Machinery_Crush`) across `backend/src/types/triage.ts`, `backend/src/schemas/validation.ts`, `backend/src/services/triageRules.ts`, `backend/src/services/aiService.ts`, and `frontend/src/types.ts`
+- Per-request stage latency (`aiMs`, `groundingMs`, `latencyMs`) and token-cost (`inputTokens`, `outputTokens`, `costUsd`) telemetry in `POST /api/analyze` Pino logs (`backend/src/app.ts`) without exposing internal cost fields to clients
 - Production static SPA serving and fallback (`dist/index.html`) in `backend/src/app.ts` with immutable asset caching, JSON `404` guard for unknown `/api/*` routes, and `staticDir` option in `CreateAppOptions`
 - Supertest integration tests for static SPA serving, `blob:` image-preview CSP, `/api/*` 404 JSON handling, and same-origin `POST` CORS in `tests/server/api.test.ts`
 - Modular frontend workspace under `frontend/` (`index.html`, `src/App.tsx`, `src/main.tsx`, `src/types.ts`, `src/components/`, `src/services/geminiService.ts`)

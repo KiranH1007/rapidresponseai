@@ -70,4 +70,16 @@ describe('EmergencyForm', () => {
     fireEvent.change(input, { target: { files: [badFile] } });
     expect(screen.getByRole('alert')).toHaveTextContent(/jpeg, png, or webp/i);
   });
+
+  it('populates worksite EHS hazard presets in 1 tap with pressed state', async () => {
+    const user = userEvent.setup();
+    render(<EmergencyForm onSubmit={vi.fn()} />);
+
+    const chemicalBtn = screen.getByRole('button', { name: 'Chemical Spill / Gas' });
+    await user.click(chemicalBtn);
+
+    expect(chemicalBtn).toHaveAttribute('aria-pressed', 'true');
+    const textarea = screen.getByLabelText(/describe the incident/i) as HTMLTextAreaElement;
+    expect(textarea.value).toMatch(/chemical spill or toxic gas leak/i);
+  });
 });

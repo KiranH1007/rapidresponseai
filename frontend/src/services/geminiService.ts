@@ -86,6 +86,9 @@ export const startAnalysisChat = async (
     ...data.analysis,
     doNotDo: Array.isArray(data.analysis?.doNotDo) ? data.analysis.doNotDo : [],
     nearbyResources: Array.isArray(data.analysis?.nearbyResources) ? data.analysis.nearbyResources : [],
+    clarifyingQuestions: Array.isArray(data.analysis?.clarifyingQuestions)
+      ? data.analysis.clarifyingQuestions.slice(0, 2)
+      : [],
   };
   
   // 2. We keep track of the AI's internal history state here

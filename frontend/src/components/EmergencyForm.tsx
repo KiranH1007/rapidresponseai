@@ -51,6 +51,31 @@ export const QUICK_SCENARIOS: QuickScenario[] = [
   },
 ];
 
+/**
+ * Industrial and worksite EHS hazard presets mapped to deterministic
+ * critical escalation categories (`Chemical_Hazmat`, `Electrical`, `Machinery_Crush`).
+ */
+export const EHS_HAZARD_PRESETS: QuickScenario[] = [
+  {
+    id: 'ehs-chemical',
+    label: 'Chemical Spill / Gas',
+    template:
+      'Chemical spill or toxic gas leak detected on site. Nearby workers may have fume or splash exposure.',
+  },
+  {
+    id: 'ehs-electrical',
+    label: 'Electrical / Arc Flash',
+    template:
+      'High-voltage electric shock or arc flash incident near equipment. Power may still be live.',
+  },
+  {
+    id: 'ehs-machinery',
+    label: 'Machinery Entrapment',
+    template:
+      'Worker trapped or crushed by industrial machinery or forklift. Emergency stop and urgent rescue needed.',
+  },
+];
+
 const DEMO_LOCATION: Location = { latitude: 12.9716, longitude: 77.5946 };
 
 // Check for SpeechRecognition API
@@ -238,32 +263,37 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
         </p>
       </div>
 
-      {/* Quick-Select Scenario Tags for <2-tap emergency reporting */}
-      <div>
-        <span className="block text-sm font-medium text-slate-300 mb-2">
-          Quick-select scenario (1 tap)
-        </span>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {QUICK_SCENARIOS.map((scenario) => {
-            const isSelected = selectedScenarioId === scenario.id;
-            return (
-              <button
-                key={scenario.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => handleSelectScenario(scenario)}
-                className={`min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-medium border text-left transition-colors ${
-                  isSelected
-                    ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200'
-                    : 'bg-slate-700/70 border-slate-600 text-slate-200 hover:bg-slate-700 hover:border-cyan-500/60'
-                }`}
-              >
-                {scenario.label}
-              </button>
-            );
-          })}
+      {/* Quick-Select Scenario Tags & EHS Hazard Presets for <2-tap reporting */}
+      {[
+        { title: 'Quick-select scenario (1 tap)', items: QUICK_SCENARIOS, cols: 'grid-cols-2 sm:grid-cols-3' },
+        { title: 'Worksite / EHS hazard presets (1 tap)', items: EHS_HAZARD_PRESETS, cols: 'grid-cols-1 sm:grid-cols-3' },
+      ].map((group) => (
+        <div key={group.title}>
+          <span className="block text-sm font-medium text-slate-300 mb-2">
+            {group.title}
+          </span>
+          <div className={`grid ${group.cols} gap-2`}>
+            {group.items.map((scenario) => {
+              const isSelected = selectedScenarioId === scenario.id;
+              return (
+                <button
+                  key={scenario.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => handleSelectScenario(scenario)}
+                  className={`min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-medium border text-left transition-colors ${
+                    isSelected
+                      ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200'
+                      : 'bg-slate-700/70 border-slate-600 text-slate-200 hover:bg-slate-700 hover:border-cyan-500/60'
+                  }`}
+                >
+                  {scenario.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      ))}
 
       <div className="relative">
         <label htmlFor="description" className="block text-sm font-medium text-slate-300 mb-2">

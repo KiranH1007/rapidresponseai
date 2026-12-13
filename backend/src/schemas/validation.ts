@@ -12,6 +12,17 @@ import { z, type ZodType } from 'zod';
 
 export const SEVERITY_ENUM = z.enum(['Critical', 'Severe', 'Moderate', 'Minor']);
 export const RESOURCE_TYPE_ENUM = z.enum(['Hospital', 'Fire_Rescue', 'Police', 'Ambulance']);
+export const CONFIDENCE_ENUM = z.enum(['high', 'medium', 'low']);
+export const HAZARD_CATEGORY_ENUM = z.enum([
+    'Thermal_Fire',
+    'Chemical_Hazmat',
+    'Electrical',
+    'Machinery_Crush',
+    'Fall_Trauma',
+    'Medical_Cardiac',
+    'Security_Threat',
+    'General',
+]);
 
 // ─── Request Schemas ─────────────────────────────────────────────────────────
 
@@ -62,6 +73,9 @@ export const aiAnalysisResponseSchema = z.object({
     actionList: z.array(z.string().trim().min(1)).min(1, 'At least one action is required'),
     doNotDo: z.array(z.string().trim().min(1)).min(1, 'At least one safety warning is required'),
     resourceType: RESOURCE_TYPE_ENUM,
+    confidence: CONFIDENCE_ENUM.optional(),
+    clarifyingQuestions: z.array(z.string().trim().min(1)).max(2).optional(),
+    hazardCategory: HAZARD_CATEGORY_ENUM.optional(),
 });
 
 export type AnalyzeRequestBody = z.infer<typeof analyzeRequestSchema>;

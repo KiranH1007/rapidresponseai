@@ -34,6 +34,7 @@ import {
     withTimeout,
 } from './services/triageRules.js';
 import type {
+    AiUsageMetrics,
     AnalysisResult,
     CreateAppOptions,
     NearbyResource,
@@ -158,6 +159,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
                 }, 'Starting emergency analysis');
 
                 let analysisPart: TriageAnalysisPart;
+                let aiMs = 0;
+                let usage: AiUsageMetrics | undefined;
+
                 if (!aiService) {
                     analysisPart = buildDeterministicFallback({
                         description,
@@ -171,22 +175,33 @@ export function createApp(options: CreateAppOptions = {}): Express {
                         severity: analysisPart.severity,
                     }, 'Using deterministic fallback because AI service is unavailable');
                 } else {
+                    const aiStart = Date.now();
                     try {
                         const aiResult = await aiService.analyzeEmergency({
                             description,
                             location,
                             imagePart: image,
                         });
+                        aiMs = Date.now() - aiStart;
+                        usage = aiResult.usage;
                         const escalated = applyDeterministicEscalation({
                             description,
                             analysisPart: aiResult,
                         });
                         analysisPart = {
-                            ...escalated,
+                            severity: escalated.severity,
+                            summary: escalated.summary,
+                            actionList: escalated.actionList,
+                            doNotDo: escalated.doNotDo,
+                            resourceType: escalated.resourceType,
+                            confidence: escalated.confidence ?? 'medium',
+                            clarifyingQuestions: escalated.clarifyingQuestions ?? [],
+                            hazardCategory: escalated.hazardCategory ?? 'General',
                             emergencyNumber,
                             isFallback: false,
                         };
                     } catch (aiError) {
+                        aiMs = Date.now() - aiStart;
                         const err = aiError as Error & { code?: string };
                         const reason = err.code === 'ETIMEDOUT'
                             ? 'AI timeout'
@@ -196,6 +211,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
                             err: err.message,
                             action: 'analyze_fallback',
                             reason,
+                            aiMs,
                             latencyMs: Date.now() - startTime,
                         }, 'AI analysis failed — applying deterministic safety fallback');
 
@@ -209,7 +225,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
                 // Geospatial resource discovery (non-fatal if grounding times out or fails)
                 let nearbyResources: NearbyResource[] = [];
+                let groundingMs = 0;
                 if (aiService && typeof aiService.discoverNearbyResources === 'function') {
+                    const groundingStart = Date.now();
                     try {
                         nearbyResources = await aiService.discoverNearbyResources({
                             resourceType: analysisPart.resourceType,
@@ -222,6 +240,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
                             err: err.message,
                             action: 'grounding_failed',
                         }, 'Resource discovery failed — returning empty resources');
+                    } finally {
+                        groundingMs = Date.now() - groundingStart;
                     }
                 }
 
@@ -231,6 +251,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
                     actionList: analysisPart.actionList,
                     doNotDo: analysisPart.doNotDo,
                     resourceType: analysisPart.resourceType,
+                    confidence: analysisPart.confidence,
+                    clarifyingQuestions: analysisPart.clarifyingQuestions,
+                    hazardCategory: analysisPart.hazardCategory,
                     emergencyNumber: analysisPart.emergencyNumber || emergencyNumber,
                     nearbyResources,
                     isFallback: Boolean(analysisPart.isFallback),
@@ -263,9 +286,21 @@ export function createApp(options: CreateAppOptions = {}): Express {
                     action: 'analyze_complete',
                     severity: finalResult.severity,
                     resourceType: finalResult.resourceType,
+                    confidence: finalResult.confidence,
+                    hazardCategory: finalResult.hazardCategory,
                     isFallback: finalResult.isFallback,
+                    fallbackUsed: finalResult.isFallback,
                     nearbyResourceCount: nearbyResources.length,
+                    aiMs,
+                    groundingMs,
                     latencyMs,
+                    ...(usage
+                        ? {
+                              inputTokens: usage.inputTokens,
+                              outputTokens: usage.outputTokens,
+                              costUsd: usage.costUsd,
+                          }
+                        : {}),
                 }, `Analysis complete in ${latencyMs}ms — Severity: ${finalResult.severity}`);
 
                 res.json({ analysis: finalResult, initialHistory, aiHistory });
