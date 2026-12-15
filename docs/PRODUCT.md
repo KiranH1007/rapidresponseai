@@ -28,15 +28,15 @@
 
 | Domain | Capability | Status | Canonical Code |
 |---|---|---|---|
-| **Input Capture** | Free-text (`10–5,000` chars), Web Speech dictation, 2-tap quick-select & EHS hazard presets | ✅ Shipped | [`frontend/src/components/EmergencyForm.tsx`](../frontend/src/components/EmergencyForm.tsx) |
-| **Image & Geo** | JPEG/PNG/WebP (`<= 50 MB`), browser GPS, manual lat/lng & Demo GPS | ✅ Shipped | [`backend/src/schemas/validation.ts`](../backend/src/schemas/validation.ts) |
-| **AI Triage** | 4-tier severity (`Critical`/`Severe`/`Moderate`/`Minor`), `hazardCategory`, summary, steps, `whatNotToDo`, `resourceType` | ✅ Shipped | [`backend/src/services/aiService.ts`](../backend/src/services/aiService.ts) |
-| **Safety Engine** | Deterministic critical EHS/medical escalation, low-confidence safety floor, emergency number resolution, timeout fallback | ✅ Shipped | [`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts) |
+| **Input Capture** | Free-text, hybrid multilingual voice (`en-IN` / `hi-IN` Web Speech + 15s compressed audio fallback for Hinglish), `Emergency` vs `Near-Miss` mode, 5 icon-coded EHS cards | ✅ Shipped | [`frontend/src/components/EmergencyForm.tsx`](../frontend/src/components/EmergencyForm.tsx) |
+| **Image & Geo** | JPEG/PNG/WebP (`<= 50 MB`), compressed audio (`<= 15s`), browser GPS, manual lat/lng & Plant B GPS | ✅ Shipped | [`backend/src/schemas/validation.ts`](../backend/src/schemas/validation.ts) |
+| **AI Triage** | 4-tier severity (`Critical`/`Severe`/`Moderate`/`Minor`), `hazardCategory`, transcript/language detection, summary, steps, `whatNotToDo`, `resourceType` | ✅ Shipped | [`backend/src/services/aiService.ts`](../backend/src/services/aiService.ts) |
+| **Safety Engine** | Deterministic critical EHS/medical escalation, low-confidence safety floor, grounded Apex Plant B SOP lookup, timeout fallback | ✅ Shipped | [`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts) |
 | **Geo Grounding** | Nearby hospitals, fire stations, and police from verified geospatial lookups (`5s` non-blocking cap) | ✅ Shipped | [`backend/src/app.ts`](../backend/src/app.ts) |
 | **Follow-Up Chat** | Contextual, location-aware Q&A with 1-tap clarifying question quick-reply chips | ✅ Shipped | [`frontend/src/components/FollowUpChat.tsx`](../frontend/src/components/FollowUpChat.tsx) |
 | **Security & Ops** | Helmet CSP, restricted CORS, `30 req/min/IP` rate limit, Pino PII redaction, `/api/health` | ✅ Shipped | [`backend/src/middleware/index.ts`](../backend/src/middleware/index.ts) |
 | **Confidence & Eval** | `confidence` badge + `clarifyingQuestions` chips, 1-click EHS Incident Report export, token/cost telemetry, Golden EHS safety eval suite | ✅ Shipped | [`frontend/src/components/AnalysisDisplay.tsx`](../frontend/src/components/AnalysisDisplay.tsx) |
-| **EHS Middleware** | Multilingual code-mixed voice pipeline, EHS responder webhook & SOP RAG citations | 🗓️ Planned | [`docs/ROADMAP.md`](./ROADMAP.md) |
+| **EHS Console & SOP** | Shift incident & near-miss ledger (`EHS Control Room`), live eval/cost KPI strip, deterministic Plant SOP matching; external webhook & vector RAG next | ✅ UI & SOP Shipped / 🗓️ Webhook Next | [`frontend/src/components/EhsControlRoom.tsx`](../frontend/src/components/EhsControlRoom.tsx) |
 
 ---
 

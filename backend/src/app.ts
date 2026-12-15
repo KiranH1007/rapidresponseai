@@ -28,9 +28,11 @@ import {
 } from './schemas/validation.js';
 import {
     applyDeterministicEscalation,
+    applyReportModePolicy,
     buildDeterministicFallback,
     DEFAULT_CHAT_TIMEOUT_MS,
     resolveEmergencyNumber,
+    resolvePlantSopReference,
     withTimeout,
 } from './services/triageRules.js';
 import type {
@@ -146,14 +148,24 @@ export function createApp(options: CreateAppOptions = {}): Express {
             const startTime = Date.now();
 
             try {
-                const { description, location, image } = req.body as AnalyzeRequestBody;
+                const {
+                    description = '',
+                    location,
+                    image,
+                    audio,
+                    language = 'auto',
+                    reportMode = 'emergency',
+                } = req.body as AnalyzeRequestBody;
                 const emergencyNumber = resolveEmergencyNumber(location);
 
-                // Log non-PII operational metadata only (never raw description, image, or exact GPS)
+                // Log non-PII operational metadata only (never raw description, audio, image, or exact GPS)
                 logger.info({
                     correlationId: req.correlationId,
                     action: 'analyze_start',
                     hasImage: Boolean(image),
+                    hasAudio: Boolean(audio),
+                    language,
+                    reportMode,
                     hasLocation: true,
                     descriptionLength: description.length,
                 }, 'Starting emergency analysis');
@@ -181,12 +193,19 @@ export function createApp(options: CreateAppOptions = {}): Express {
                             description,
                             location,
                             imagePart: image,
+                            audioPart: audio,
+                            language,
+                            reportMode,
                         });
                         aiMs = Date.now() - aiStart;
                         usage = aiResult.usage;
-                        const escalated = applyDeterministicEscalation({
-                            description,
+                        const modeAdjusted = applyReportModePolicy({
+                            reportMode,
                             analysisPart: aiResult,
+                        });
+                        const escalated = applyDeterministicEscalation({
+                            description: [description, aiResult.transcript].filter(Boolean).join(' '),
+                            analysisPart: modeAdjusted,
                         });
                         analysisPart = {
                             severity: escalated.severity,
@@ -197,6 +216,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
                             confidence: escalated.confidence ?? 'medium',
                             clarifyingQuestions: escalated.clarifyingQuestions ?? [],
                             hazardCategory: escalated.hazardCategory ?? 'General',
+                            detectedLanguage: escalated.detectedLanguage,
+                            transcript: escalated.transcript,
                             emergencyNumber,
                             isFallback: false,
                         };
@@ -245,6 +266,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
                     }
                 }
 
+                const latencyMs = Date.now() - startTime;
+                const sopReference = resolvePlantSopReference(analysisPart.hazardCategory);
                 const finalResult: AnalysisResult = {
                     severity: analysisPart.severity,
                     summary: analysisPart.summary,
@@ -254,6 +277,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
                     confidence: analysisPart.confidence,
                     clarifyingQuestions: analysisPart.clarifyingQuestions,
                     hazardCategory: analysisPart.hazardCategory,
+                    reportMode,
+                    sopReference,
+                    ...(analysisPart.detectedLanguage ? { detectedLanguage: analysisPart.detectedLanguage } : {}),
+                    ...(analysisPart.transcript ? { transcript: analysisPart.transcript } : {}),
+                    latencyMs,
                     emergencyNumber: analysisPart.emergencyNumber || emergencyNumber,
                     nearbyResources,
                     isFallback: Boolean(analysisPart.isFallback),
@@ -270,17 +298,19 @@ export function createApp(options: CreateAppOptions = {}): Express {
                     },
                 ];
 
+                const transcriptContext = finalResult.transcript
+                    ? ` Voice transcript (${finalResult.detectedLanguage || language}): ${finalResult.transcript}`
+                    : '';
                 const aiHistory = [
-                    { role: 'user', parts: [{ text: `Analyzed accident scene. Description: ${description}` }] },
+                    { role: 'user', parts: [{ text: `Analyzed worksite incident (${reportMode}). Description: ${description || '(voice audio)'}${transcriptContext}` }] },
                     {
                         role: 'model',
                         parts: [{
-                            text: `Initial analysis complete. Severity: ${finalResult.severity}. The incident location is at Latitude ${location.latitude}, Longitude ${location.longitude}.`,
+                            text: `Initial analysis complete. Severity: ${finalResult.severity}. Matched SOP: ${sopReference.code}. The incident location is at Latitude ${location.latitude}, Longitude ${location.longitude}.`,
                         }],
                     },
                 ];
 
-                const latencyMs = Date.now() - startTime;
                 logger.info({
                     correlationId: req.correlationId,
                     action: 'analyze_complete',

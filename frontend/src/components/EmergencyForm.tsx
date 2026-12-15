@@ -1,160 +1,301 @@
+/**
+ * B2B EHS Field Intake Form (Zero-Login Worker View)
+ *
+ * Designed for stressed frontline workers on industrial sites (Apex Plant B — Bengaluru):
+ * supports Emergency vs Near-Miss mode, hybrid multilingual voice capture (free Web Speech
+ * dictation + 15s compressed audio fallback), 5 icon-coded EHS hazard presets, photo
+ * upload, and GPS / Plant B preset / manual coordinates.
+ */
 import React, { useState, useCallback, ChangeEvent, useRef, useEffect } from 'react';
-import type { Location } from '../types';
+import type { AudioPayload, Location, ReportMode, VoiceLanguage } from '../types';
+import { audioBlobToPayload } from '../services/geminiService';
+import { BoltIcon } from './icons/BoltIcon';
 import { CameraIcon } from './icons/CameraIcon';
+import { FlameIcon } from './icons/FlameIcon';
+import { FlaskHazardIcon } from './icons/FlaskHazardIcon';
+import { MachineryCrushIcon } from './icons/MachineryCrushIcon';
 import { MapPinIcon } from './icons/MapPinIcon';
+import { MedicalCrossIcon } from './icons/MedicalCrossIcon';
 import { MicrophoneIcon } from './icons/MicrophoneIcon';
 
-interface EmergencyFormProps {
-  onSubmit: (description: string, image: File | null, location: Location | null) => void;
+export interface EmergencySubmitOptions {
+  audio?: AudioPayload | null;
+  language?: VoiceLanguage;
+  reportMode?: ReportMode;
 }
 
-interface QuickScenario {
+interface EmergencyFormProps {
+  onSubmit: (
+    description: string,
+    image: File | null,
+    location: Location | null,
+    options?: EmergencySubmitOptions
+  ) => void;
+}
+
+interface HazardPreset {
   id: string;
   label: string;
+  hint: string;
+  accentClass: string;
+  iconBgClass: string;
+  icon: React.ReactNode;
   template: string;
 }
 
-/**
- * Pre-filled quick-select emergency tags so stressed users can populate
- * an accurate triage report in a single tap.
- */
-export const QUICK_SCENARIOS: QuickScenario[] = [
-  {
-    id: 'accident',
-    label: 'Road Accident',
-    template: 'Vehicle collision on the road. At least one person may be injured and needs urgent assessment.',
-  },
-  {
-    id: 'cardiac',
-    label: 'Cardiac / Unconscious',
-    template: 'Person collapsed, unresponsive or experiencing severe chest pain and breathing difficulty.',
-  },
-  {
-    id: 'fire',
-    label: 'Fire / Smoke',
-    template: 'Active fire or heavy smoke inside or near a building with people potentially nearby.',
-  },
-  {
-    id: 'bleeding',
-    label: 'Heavy Bleeding',
-    template: 'Severe bleeding from an injury requiring immediate stabilization and emergency care.',
-  },
-  {
-    id: 'security',
-    label: 'Security Threat',
-    template: 'Active safety or security threat nearby requiring urgent police or emergency assistance.',
-  },
-  {
-    id: 'injury',
-    label: 'Fall / Fracture',
-    template: 'Person fell and has suspected fracture, burn, or acute pain unable to move safely.',
-  },
-];
+const MAX_AUDIO_RECORDING_SECONDS = 15;
 
 /**
- * Industrial and worksite EHS hazard presets mapped to deterministic
- * critical escalation categories (`Chemical_Hazmat`, `Electrical`, `Machinery_Crush`).
+ * Five icon-coded industrial EHS hazard cards aligned to deterministic
+ * critical escalation rules and Apex Plant B SOPs.
  */
-export const EHS_HAZARD_PRESETS: QuickScenario[] = [
+export const EHS_HAZARD_CARDS: HazardPreset[] = [
   {
     id: 'ehs-chemical',
-    label: 'Chemical Spill / Gas',
+    label: 'Chemical / Gas',
+    hint: 'Spill, fumes, splash',
+    accentClass: 'border-amber-500/50 text-amber-300',
+    iconBgClass: 'bg-amber-500/15',
+    icon: <FlaskHazardIcon className="h-6 w-6 text-amber-300 shrink-0" />,
     template:
-      'Chemical spill or toxic gas leak detected on site. Nearby workers may have fume or splash exposure.',
+      'Chemical spill or toxic gas leak detected on site. Workers nearby may have fume or eye/skin exposure.',
   },
   {
     id: 'ehs-electrical',
-    label: 'Electrical / Arc Flash',
+    label: 'Electrical / Arc',
+    hint: 'Shock, live wire, panel',
+    accentClass: 'border-orange-500/50 text-orange-300',
+    iconBgClass: 'bg-orange-500/15',
+    icon: <BoltIcon className="h-6 w-6 text-orange-300 shrink-0" />,
     template:
       'High-voltage electric shock or arc flash incident near equipment. Power may still be live.',
   },
   {
     id: 'ehs-machinery',
-    label: 'Machinery Entrapment',
+    label: 'Machinery / Crush',
+    hint: 'Forklift, conveyor, trap',
+    accentClass: 'border-red-500/50 text-red-300',
+    iconBgClass: 'bg-red-500/15',
+    icon: <MachineryCrushIcon className="h-6 w-6 text-red-300 shrink-0" />,
     template:
       'Worker trapped or crushed by industrial machinery or forklift. Emergency stop and urgent rescue needed.',
   },
+  {
+    id: 'ehs-fire',
+    label: 'Fire / Smoke',
+    hint: 'Flames, ignition, heat',
+    accentClass: 'border-rose-500/50 text-rose-300',
+    iconBgClass: 'bg-rose-500/15',
+    icon: <FlameIcon className="h-6 w-6 text-rose-300 shrink-0" />,
+    template:
+      'Active fire or heavy smoke inside plant work zone with personnel potentially nearby.',
+  },
+  {
+    id: 'ehs-medical',
+    label: 'Fall / Medical',
+    hint: 'Collapse, cut, fracture',
+    accentClass: 'border-cyan-500/50 text-cyan-300',
+    iconBgClass: 'bg-cyan-500/15',
+    icon: <MedicalCrossIcon className="h-6 w-6 text-cyan-300 shrink-0" />,
+    template:
+      'Worker collapsed or fell from height with suspected trauma, chest pain, or breathing distress.',
+  },
 ];
 
-const DEMO_LOCATION: Location = { latitude: 12.9716, longitude: 77.5946 };
+const VOICE_LANGUAGES: Array<{ id: VoiceLanguage; label: string; speechLocale: string }> = [
+  { id: 'en-IN', label: 'English', speechLocale: 'en-IN' },
+  { id: 'hi-IN', label: 'हिन्दी (Hindi)', speechLocale: 'hi-IN' },
+  { id: 'hinglish', label: 'Hinglish (Mix)', speechLocale: 'en-IN' },
+];
 
-// Check for SpeechRecognition API
-const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-const recognition = SpeechRecognition ? new SpeechRecognition() : null;
+const PLANT_B_LOCATION: Location = { latitude: 12.9716, longitude: 77.5946 };
 
-if (recognition) {
-  recognition.continuous = true;
-  recognition.interimResults = true;
-}
+const SpeechRecognitionApi =
+  typeof window !== 'undefined'
+    ? (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition
+    : null;
 
 /**
- * Mobile-responsive emergency report intake form supporting 1-tap quick scenarios,
- * voice dictation, drag-and-drop image upload, GPS, Demo GPS, and manual coordinates.
+ * Renders the voice-first industrial EHS intake screen with Emergency vs Near-Miss modes,
+ * hybrid multilingual voice capture, 1-tap hazard presets, image upload, and GPS controls.
  *
  * Args:
- *     props (EmergencyFormProps): Submission callback invoked when description and location are valid.
+ *     props (EmergencyFormProps): Submission callback invoked when text or audio and location are valid.
  *
  * Returns:
- *     React.ReactElement: Accessible emergency intake form.
+ *     React.ReactElement: Accessible, above-the-fold field safety intake form.
  */
 export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
+  const [reportMode, setReportMode] = useState<ReportMode>('emergency');
+  const [voiceLang, setVoiceLang] = useState<VoiceLanguage>('en-IN');
   const [description, setDescription] = useState<string>('');
-  const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
+
+  const [isListening, setIsListening] = useState<boolean>(false);
+  const [isRecordingAudio, setIsRecordingAudio] = useState<boolean>(false);
+  const [recordingSeconds, setRecordingSeconds] = useState<number>(0);
+  const [audioPayload, setAudioPayload] = useState<AudioPayload | null>(null);
+  const [audioDurationLabel, setAudioDurationLabel] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+
   const [image, setImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+
   const [location, setLocation] = useState<Location | null>(null);
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [isListening, setIsListening] = useState<boolean>(false);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
   const [showManualLocation, setShowManualLocation] = useState<boolean>(false);
   const [manualLat, setManualLat] = useState<string>('');
   const [manualLng, setManualLng] = useState<string>('');
-  const recognitionRef = useRef(recognition);
 
+  const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordCapTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const hasWebSpeech = Boolean(SpeechRecognitionApi);
+  const hasMediaRecorder =
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof MediaRecorder !== 'undefined';
+
+  // Clean up any active speech or media recording resources when unmounting.
   useEffect(() => {
-    const rec = recognitionRef.current;
-    if (!rec) return;
+    return () => {
+      recognitionRef.current?.stop?.();
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      if (recordCapTimeoutRef.current) clearTimeout(recordCapTimeoutRef.current);
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
 
+  const stopAudioRecording = useCallback(() => {
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (recordCapTimeoutRef.current) {
+      clearTimeout(recordCapTimeoutRef.current);
+      recordCapTimeoutRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecordingAudio(false);
+  }, []);
+
+  const startAudioRecording = async () => {
+    if (!hasMediaRecorder) {
+      setVoiceError('Audio recording is unavailable in this browser. Please type or use a hazard card.');
+      return;
+    }
+    setVoiceError(null);
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      const startedAt = Date.now();
+      setRecordingSeconds(0);
+      setIsRecordingAudio(true);
+
+      recorder.ondataavailable = (event: BlobEvent) => {
+        if (event.data && event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        mediaStreamRef.current = null;
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || 'audio/webm',
+        });
+        const elapsedSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+        if (blob.size > 0) {
+          const payload = await audioBlobToPayload(blob);
+          setAudioPayload(payload);
+          setAudioDurationLabel(`${elapsedSec}s clip ready`);
+        }
+      };
+
+      recorder.start();
+      recordTimerRef.current = setInterval(() => {
+        setRecordingSeconds((prev) => Math.min(MAX_AUDIO_RECORDING_SECONDS, prev + 1));
+      }, 1000);
+      // Enforce 15s cap to keep multimodal audio payload <2 MB and AI COGS <$0.01/triage.
+      recordCapTimeoutRef.current = setTimeout(() => {
+        stopAudioRecording();
+      }, MAX_AUDIO_RECORDING_SECONDS * 1000);
+    } catch {
+      setVoiceError('Microphone permission denied. Use a hazard card or type the incident.');
+      setIsRecordingAudio(false);
+    }
+  };
+
+  const toggleVoiceCapture = () => {
+    setVoiceError(null);
+
+    // Use MediaRecorder for code-mixed Hinglish or whenever Web Speech API is unavailable.
+    const preferAudioClip = voiceLang === 'hinglish' || !hasWebSpeech;
+    if (preferAudioClip) {
+      if (isRecordingAudio) {
+        stopAudioRecording();
+      } else {
+        void startAudioRecording();
+      }
+      return;
+    }
+
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const rec = new SpeechRecognitionApi();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = VOICE_LANGUAGES.find((l) => l.id === voiceLang)?.speechLocale || 'en-IN';
     rec.onresult = (event: any) => {
       let finalTranscript = '';
-
       for (let i = event.resultIndex; i < event.results.length; ++i) {
         if (event.results[i].isFinal) {
           finalTranscript += event.results[i][0].transcript;
         }
       }
-      setDescription(prev => prev + finalTranscript);
+      if (finalTranscript) {
+        setDescription((prev) => (prev ? `${prev.trim()} ${finalTranscript.trim()}` : finalTranscript.trim()));
+      }
     };
-
-    rec.onerror = (event: any) => {
-      console.error('Speech recognition error', event.error);
+    rec.onerror = () => {
       setIsListening(false);
+      setVoiceError('Live dictation stopped. You can record a 15s audio clip or type below.');
     };
-
     rec.onend = () => {
       setIsListening(false);
     };
-  }, []);
-
-  const toggleListen = () => {
-    if (isListening) {
-      recognitionRef.current?.stop();
-    } else {
-      recognitionRef.current?.start();
-    }
-    setIsListening(!isListening);
+    recognitionRef.current = rec;
+    rec.start();
+    setIsListening(true);
   };
 
-  const handleSelectScenario = (scenario: QuickScenario) => {
-    setSelectedScenarioId(scenario.id);
-    setDescription(scenario.template);
+  const handleSelectPreset = (preset: HazardPreset) => {
+    setSelectedPresetId(preset.id);
+    setDescription(preset.template);
   };
 
   const processImageFile = (file: File) => {
     setImageError(null);
-    // FR-101: Only accept JPEG, PNG, WebP
     const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!validTypes.includes(file.type)) {
       setImageError('Please upload a JPEG, PNG, or WebP image.');
@@ -174,13 +315,6 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
     }
   };
 
-  const handleRemoveImage = () => {
-    setImage(null);
-    setImagePreview(null);
-    setImageError(null);
-  };
-
-  // FR-106: Actual drag-and-drop support
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -222,14 +356,13 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
       (error) => {
         setLocationError(error.message);
         setIsLocating(false);
-        // FR-105: Show manual fallback when geolocation is denied
         setShowManualLocation(true);
       }
     );
   }, []);
 
-  const handleUseDemoLocation = () => {
-    setLocation(DEMO_LOCATION);
+  const handleUsePlantLocation = () => {
+    setLocation(PLANT_B_LOCATION);
     setLocationError(null);
     setShowManualLocation(false);
   };
@@ -246,225 +379,358 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
   };
 
   const trimmedLength = description.trim().length;
-  const canSubmit = trimmedLength >= 10 && Boolean(location);
+  const hasVoiceOrText = trimmedLength >= 10 || Boolean(audioPayload);
+  const canSubmit = hasVoiceOrText && Boolean(location);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    onSubmit(description.trim(), image, location);
+    onSubmit(description.trim(), image, location, {
+      audio: audioPayload,
+      language: voiceLang,
+      reportMode,
+    });
   };
 
+  const voiceModeLabel =
+    voiceLang === 'hinglish' || !hasWebSpeech
+      ? '15s Voice Clip · Auto-Translated'
+      : 'Live Voice Dictation · Ready';
+
   return (
-    <form onSubmit={handleSubmit} className="p-4 sm:p-6 md:p-8 space-y-6">
-      <div className="text-center">
-        <h2 className="text-2xl sm:text-3xl font-bold text-white">Emergency Report</h2>
-        <p className="mt-1 sm:mt-2 text-sm sm:text-base text-slate-400">
-          Pick a quick scenario or describe what happened.
-        </p>
+    <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
+      {/* Top Bar: Simple Worker Mode Switch (Emergency Now vs Unsafe Spot / Hazard) */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-700/80 pb-3">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold text-white">Report an Incident</h2>
+          <p className="text-xs text-slate-400">
+            Speak in English, Hindi, or Hinglish — or tap what happened below.
+          </p>
+        </div>
+        <div
+          role="group"
+          aria-label="Report mode"
+          className="inline-flex rounded-lg bg-slate-900 p-1 border border-slate-700 self-start"
+        >
+          <button
+            type="button"
+            aria-pressed={reportMode === 'emergency'}
+            onClick={() => setReportMode('emergency')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+              reportMode === 'emergency'
+                ? 'bg-amber-500/20 text-amber-200 border border-amber-500/50'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Emergency Now
+          </button>
+          <button
+            type="button"
+            aria-pressed={reportMode === 'near_miss'}
+            onClick={() => setReportMode('near_miss')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+              reportMode === 'near_miss'
+                ? 'bg-cyan-600/30 text-cyan-200 border border-cyan-500/50'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Report a Hazard
+          </button>
+        </div>
       </div>
 
-      {/* Quick-Select Scenario Tags & EHS Hazard Presets for <2-tap reporting */}
-      {[
-        { title: 'Quick-select scenario (1 tap)', items: QUICK_SCENARIOS, cols: 'grid-cols-2 sm:grid-cols-3' },
-        { title: 'Worksite / EHS hazard presets (1 tap)', items: EHS_HAZARD_PRESETS, cols: 'grid-cols-1 sm:grid-cols-3' },
-      ].map((group) => (
-        <div key={group.title}>
-          <span className="block text-sm font-medium text-slate-300 mb-2">
-            {group.title}
-          </span>
-          <div className={`grid ${group.cols} gap-2`}>
-            {group.items.map((scenario) => {
-              const isSelected = selectedScenarioId === scenario.id;
-              return (
-                <button
-                  key={scenario.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => handleSelectScenario(scenario)}
-                  className={`min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-medium border text-left transition-colors ${
-                    isSelected
-                      ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200'
-                      : 'bg-slate-700/70 border-slate-600 text-slate-200 hover:bg-slate-700 hover:border-cyan-500/60'
-                  }`}
-                >
-                  {scenario.label}
-                </button>
-              );
-            })}
+      {/* Hero Multilingual Voice Panel (Above the Fold) */}
+      <div className="rounded-xl bg-slate-900/70 border border-slate-700 p-3.5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Voice language">
+            {VOICE_LANGUAGES.map((lang) => (
+              <button
+                key={lang.id}
+                type="button"
+                aria-pressed={voiceLang === lang.id}
+                onClick={() => setVoiceLang(lang.id)}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                  voiceLang === lang.id
+                    ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200'
+                    : 'bg-slate-800 border-slate-600 text-slate-300 hover:border-slate-500'
+                }`}
+              >
+                {lang.label}
+              </button>
+            ))}
           </div>
+          <span className="text-[11px] text-slate-400">{voiceModeLabel}</span>
         </div>
-      ))}
 
-      <div className="relative">
-        <label htmlFor="description" className="block text-sm font-medium text-slate-300 mb-2">
-          1. Describe the incident
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleVoiceCapture}
+            disabled={!hasWebSpeech && !hasMediaRecorder}
+            className={`min-h-[46px] flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-semibold text-sm border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+              isListening || isRecordingAudio
+                ? 'bg-amber-500/20 border-amber-400 text-amber-200 animate-pulse'
+                : 'bg-cyan-600/20 hover:bg-cyan-600/30 border-cyan-500/60 text-cyan-100'
+            }`}
+          >
+            <MicrophoneIcon className="h-6 w-6" />
+            <span>
+              {isRecordingAudio
+                ? `Stop Recording (${recordingSeconds}s / ${MAX_AUDIO_RECORDING_SECONDS}s)`
+                : isListening
+                ? 'Listening — Tap to Stop'
+                : voiceLang === 'hinglish' || !hasWebSpeech
+                ? 'Record Voice Clip (15s)'
+                : 'Tap to Speak Incident'}
+            </span>
+          </button>
+
+          {hasMediaRecorder && hasWebSpeech && voiceLang !== 'hinglish' && (
+            <button
+              type="button"
+              onClick={() => (isRecordingAudio ? stopAudioRecording() : void startAudioRecording())}
+              className="min-h-[46px] px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition-colors"
+            >
+              {isRecordingAudio ? 'Stop Audio' : 'Record 15s Audio'}
+            </button>
+          )}
+        </div>
+
+        {audioDurationLabel && (
+          <div className="flex items-center justify-between rounded-md bg-emerald-500/10 border border-emerald-500/40 px-3 py-1.5 text-xs text-emerald-200">
+            <span>Voice audio attached ({audioDurationLabel}) — ready to analyze</span>
+            <button
+              type="button"
+              onClick={() => {
+                setAudioPayload(null);
+                setAudioDurationLabel(null);
+              }}
+              className="text-emerald-300 hover:text-white underline ml-2"
+            >
+              Remove
+            </button>
+          </div>
+        )}
+
+        {voiceError && (
+          <p className="text-xs text-amber-300" role="status">
+            {voiceError}
+          </p>
+        )}
+      </div>
+
+      {/* 5 Icon-Coded EHS Hazard Presets */}
+      <div>
+        <span className="block text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">
+          What happened? (Tap 1)
+        </span>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {EHS_HAZARD_CARDS.map((preset) => {
+            const isSelected = selectedPresetId === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => handleSelectPreset(preset)}
+                className={`min-h-[76px] px-3 py-2.5 rounded-lg border text-left transition-colors flex flex-col justify-between gap-1.5 ${
+                  isSelected
+                    ? 'bg-cyan-600/25 border-cyan-400 text-white'
+                    : `bg-slate-800/80 hover:bg-slate-700/80 ${preset.accentClass}`
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`p-1.5 rounded-md ${preset.iconBgClass}`}>{preset.icon}</span>
+                </div>
+                <div>
+                  <div className="font-semibold text-xs sm:text-sm text-slate-100 leading-tight">
+                    {preset.label}
+                  </div>
+                  <span className="text-[11px] text-slate-400 block mt-0.5">{preset.hint}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Compact Incident Description */}
+      <div>
+        <label htmlFor="description" className="block text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1.5">
+          Describe What Happened {audioPayload ? '(optional — voice recorded)' : ''}
         </label>
         <textarea
           id="description"
-          rows={4}
-          className="w-full bg-slate-700 border border-slate-600 rounded-md p-3 text-slate-200 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-colors pr-10"
-          placeholder="e.g., 'Car accident on the highway, one person seems injured and is not moving. The car is smoking.'"
+          rows={3}
+          className="w-full bg-slate-900/70 border border-slate-600 rounded-lg p-3 text-sm text-slate-100 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-colors"
+          placeholder="Describe location, hazard, injuries, or number of workers affected..."
           value={description}
           onChange={(e) => {
             setDescription(e.target.value);
-            if (selectedScenarioId) setSelectedScenarioId(null);
+            if (selectedPresetId) setSelectedPresetId(null);
           }}
-          required
-        ></textarea>
-        {description.length > 0 && trimmedLength < 10 && (
+          required={!audioPayload}
+        />
+        {description.length > 0 && trimmedLength < 10 && !audioPayload && (
           <p className="mt-1 text-xs text-amber-400" role="alert">
             Please enter at least 10 characters ({10 - trimmedLength} more needed).
           </p>
         )}
-        {recognition && (
-          <button
-            type="button"
-            onClick={toggleListen}
-            className={`absolute top-10 right-2 p-1 rounded-full transition-colors ${isListening ? 'text-red-500 animate-pulse' : 'text-slate-400 hover:text-cyan-300'}`}
-            aria-label={isListening ? 'Stop listening' : 'Start listening'}
-          >
-            <MicrophoneIcon className="h-6 w-6" />
-          </button>
-        )}
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-300 mb-2">
-          2. Upload a photo (optional)
-        </label>
+      {/* Compact Photo + Location Utility Strip (Visible Near/Above Fold) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* Photo Upload / Dropzone */}
         <div
-          className={`mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-dashed rounded-md transition-colors ${
-            isDragging ? 'border-cyan-400 bg-cyan-500/10' : 'border-slate-600'
+          className={`rounded-lg border border-dashed p-3 transition-colors ${
+            isDragging ? 'border-cyan-400 bg-cyan-500/10' : 'border-slate-600 bg-slate-900/40'
           }`}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
-          <div className="space-y-2 text-center">
-            {imagePreview ? (
-              <div className="space-y-2">
-                <img src={imagePreview} alt="Scene preview" className="mx-auto h-32 w-auto rounded-md object-cover" />
-                <button
-                  type="button"
-                  onClick={handleRemoveImage}
-                  className="text-xs text-red-400 hover:text-red-300 underline"
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {imagePreview ? (
+                <img src={imagePreview} alt="Scene preview" className="h-10 w-10 rounded object-cover shrink-0" />
+              ) : (
+                <CameraIcon className="h-7 w-7 text-slate-400 shrink-0" />
+              )}
+              <div className="min-w-0">
+                <label
+                  htmlFor="file-upload"
+                  className="cursor-pointer text-xs sm:text-sm font-medium text-cyan-300 hover:text-cyan-200 block"
                 >
-                  Remove photo
-                </button>
+                  <span>{image ? image.name : 'Attach scene photo (optional)'}</span>
+                  <input
+                    id="file-upload"
+                    name="file-upload"
+                    type="file"
+                    className="sr-only"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleImageChange}
+                  />
+                </label>
+                <p className="text-[11px] text-slate-400">Drag &amp; drop JPEG, PNG, WebP (max 50MB)</p>
               </div>
-            ) : (
-              <CameraIcon className="mx-auto h-10 w-10 text-slate-500" />
-            )}
-            <div className="flex justify-center text-sm text-slate-400">
-              <label htmlFor="file-upload" className="relative cursor-pointer bg-slate-800 px-2 rounded-md font-medium text-cyan-400 hover:text-cyan-300 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-offset-slate-800 focus-within:ring-cyan-500">
-                <span>Upload a file</span>
-                <input id="file-upload" name="file-upload" type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" onChange={handleImageChange} />
-              </label>
-              <p className="pl-1">or drag and drop</p>
             </div>
-            <p className="text-xs text-slate-500">JPEG, PNG, WebP up to 50MB</p>
+            {image && (
+              <button
+                type="button"
+                onClick={() => {
+                  setImage(null);
+                  setImagePreview(null);
+                  setImageError(null);
+                }}
+                className="text-xs text-red-400 hover:text-red-300 shrink-0"
+              >
+                Remove
+              </button>
+            )}
           </div>
+          {imageError && (
+            <p className="mt-1.5 text-xs text-red-400" role="alert">
+              {imageError}
+            </p>
+          )}
         </div>
-        {imageError && (
-          <p className="mt-2 text-sm text-red-400" role="alert">
-            {imageError}
-          </p>
-        )}
-      </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-300 mb-2">
-          3. Share location
-        </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={getLocation}
-            disabled={isLocating}
-            className="min-h-[44px] w-full flex items-center justify-center px-4 py-3 border border-slate-600 text-sm font-medium rounded-md text-slate-200 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-wait transition-colors"
-          >
-            <MapPinIcon className="h-5 w-5 mr-2" />
-            {isLocating ? 'Fetching Location...' : 'Get Current Location'}
-          </button>
-          <div className="flex gap-2">
+        {/* Location Bar */}
+        <div className="rounded-lg border border-slate-600 bg-slate-900/40 p-3 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleUseDemoLocation}
-              className="min-h-[44px] flex-1 px-3 py-2 border border-slate-600 text-xs sm:text-sm font-medium rounded-md text-cyan-300 bg-slate-700/60 hover:bg-slate-700 transition-colors"
+              onClick={getLocation}
+              disabled={isLocating}
+              className="min-h-[38px] flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-700 hover:bg-slate-600 text-xs font-medium text-slate-100 disabled:opacity-50"
             >
-              Use Demo GPS
+              <MapPinIcon className="h-5 w-5 text-cyan-300" />
+              <span>{isLocating ? 'Locating...' : 'Live GPS'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleUsePlantLocation}
+              className="min-h-[38px] flex-1 px-3 py-1.5 rounded-md bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/50 text-xs font-medium text-cyan-200"
+            >
+              Use Plant B GPS
             </button>
             <button
               type="button"
               onClick={() => setShowManualLocation((prev) => !prev)}
-              className="min-h-[44px] px-3 py-2 border border-slate-600 text-xs sm:text-sm font-medium rounded-md text-slate-300 bg-slate-700/60 hover:bg-slate-700 transition-colors"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs text-slate-300"
             >
               Manual
             </button>
           </div>
+          {location && (
+            <p className="text-xs text-emerald-300">
+              Location Acquired: {location.latitude.toFixed(4)}, {location.longitude.toFixed(4)}
+            </p>
+          )}
+          {locationError && (
+            <p className="text-xs text-red-400" role="alert">
+              Location Error: {locationError}
+            </p>
+          )}
         </div>
-        {location && (
-          <p className="mt-2 text-sm text-green-400">
-            Location Acquired: {location.latitude.toFixed(4)}, {location.longitude.toFixed(4)}
-          </p>
-        )}
-        {locationError && (
-          <p className="mt-2 text-sm text-red-400" role="alert">
-            Location Error: {locationError}
-          </p>
-        )}
-        {/* FR-105: Manual coordinate entry fallback */}
-        {showManualLocation && (
-          <div className="mt-3 p-3 bg-slate-700/50 rounded-md border border-slate-600 space-y-3">
-            <p className="text-xs text-yellow-400">Enter coordinates manually:</p>
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <label htmlFor="manual-lat" className="block text-xs text-slate-400 mb-1">Latitude</label>
-                <input
-                  id="manual-lat"
-                  type="number"
-                  step="any"
-                  placeholder="e.g., 12.9716"
-                  value={manualLat}
-                  onChange={(e) => setManualLat(e.target.value)}
-                  className="w-full bg-slate-600 border border-slate-500 rounded-md px-3 py-2 text-sm text-slate-200 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
-                />
-              </div>
-              <div className="flex-1">
-                <label htmlFor="manual-lng" className="block text-xs text-slate-400 mb-1">Longitude</label>
-                <input
-                  id="manual-lng"
-                  type="number"
-                  step="any"
-                  placeholder="e.g., 77.5946"
-                  value={manualLng}
-                  onChange={(e) => setManualLng(e.target.value)}
-                  className="w-full bg-slate-600 border border-slate-500 rounded-md px-3 py-2 text-sm text-slate-200 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleManualLocationSubmit}
-              className="w-full px-4 py-2 text-sm font-medium rounded-md text-white bg-cyan-600 hover:bg-cyan-700 transition-colors"
-            >
-              Set Location Manually
-            </button>
-          </div>
-        )}
       </div>
 
-      <div className="pt-2">
+      {/* Manual Coordinate Entry Fallback */}
+      {showManualLocation && (
+        <div className="p-3 bg-slate-900/60 rounded-lg border border-slate-600 space-y-2.5">
+          <p className="text-xs text-amber-300">Enter site coordinates manually:</p>
+          <div className="flex gap-3">
+            <div className="flex-1">
+              <label htmlFor="manual-lat" className="block text-xs text-slate-400 mb-1">
+                Latitude
+              </label>
+              <input
+                id="manual-lat"
+                type="number"
+                step="any"
+                placeholder="12.9716"
+                value={manualLat}
+                onChange={(e) => setManualLat(e.target.value)}
+                className="w-full bg-slate-700 border border-slate-500 rounded-md px-3 py-1.5 text-sm text-slate-100"
+              />
+            </div>
+            <div className="flex-1">
+              <label htmlFor="manual-lng" className="block text-xs text-slate-400 mb-1">
+                Longitude
+              </label>
+              <input
+                id="manual-lng"
+                type="number"
+                step="any"
+                placeholder="77.5946"
+                value={manualLng}
+                onChange={(e) => setManualLng(e.target.value)}
+                className="w-full bg-slate-700 border border-slate-500 rounded-md px-3 py-1.5 text-sm text-slate-100"
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleManualLocationSubmit}
+            className="w-full px-4 py-2 text-xs sm:text-sm font-medium rounded-md text-white bg-cyan-600 hover:bg-cyan-700 transition-colors"
+          >
+            Set Location Manually
+          </button>
+        </div>
+      )}
+
+      {/* Primary Submit CTA */}
+      <div className="pt-1">
         <button
           type="submit"
           disabled={!canSubmit}
-          className="min-h-[48px] w-full flex justify-center items-center py-3 px-4 border border-transparent rounded-md shadow-sm text-lg font-semibold text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-800 focus:ring-red-500 disabled:bg-red-800 disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+          className="min-h-[48px] w-full flex justify-center items-center py-3 px-4 rounded-lg shadow-sm text-base font-semibold text-white bg-cyan-600 hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-cyan-500 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
         >
-          Analyze Situation
+          {reportMode === 'near_miss' ? 'Send Hazard Report' : 'Get Help Now'}
         </button>
         {!location && (
-          <p className="text-center text-xs text-yellow-400 mt-2">
-            Select GPS, Demo GPS, or manual coordinates to proceed.
+          <p className="text-center text-xs text-amber-300 mt-1.5">
+            Tap &quot;Use Plant B GPS&quot; or &quot;Live GPS&quot; so responders know where you are.
           </p>
         )}
       </div>

@@ -24,7 +24,8 @@ export const HAZARD_CATEGORY_ENUM = z.enum([
     'General',
 ]);
 
-// ─── Request Schemas ─────────────────────────────────────────────────────────
+export const REPORT_MODE_ENUM = z.enum(['emergency', 'near_miss']);
+export const VOICE_LANGUAGE_ENUM = z.enum(['en-IN', 'hi-IN', 'hinglish', 'auto']);
 
 export const locationSchema = z.object({
     latitude: z.number()
@@ -35,21 +36,47 @@ export const locationSchema = z.object({
         .max(180, 'Longitude must be between -180 and 180'),
 });
 
-export const analyzeRequestSchema = z.object({
-    description: z.string()
-        .trim()
-        .min(10, 'Description must be at least 10 characters')
-        .max(5000, 'Description must be at most 5,000 characters'),
-    location: locationSchema,
-    image: z.object({
-        inlineData: z.object({
-            data: z.string().min(1, 'Image data cannot be empty'),
-            mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp'], {
-                error: 'Image must be JPEG, PNG, or WebP',
+export const analyzeRequestSchema = z
+    .object({
+        description: z
+            .string()
+            .trim()
+            .max(5000, 'Description must be at most 5,000 characters')
+            .optional()
+            .default(''),
+        location: locationSchema,
+        image: z.object({
+            inlineData: z.object({
+                data: z.string().min(1, 'Image data cannot be empty'),
+                mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp'], {
+                    error: 'Image must be JPEG, PNG, or WebP',
+                }),
             }),
-        }),
-    }).nullable().optional(),
-});
+        }).nullable().optional(),
+        audio: z.object({
+            inlineData: z.object({
+                data: z
+                    .string()
+                    .min(1, 'Audio data cannot be empty')
+                    // Cap base64 payload (~2.2 MB binary) to enforce <=15s compressed audio clips.
+                    .max(3_000_000, 'Audio clip must be under 2 MB'),
+                mimeType: z.enum(['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/wav'], {
+                    error: 'Audio must be WebM, MP4, OGG, or WAV',
+                }),
+            }),
+        }).nullable().optional(),
+        language: VOICE_LANGUAGE_ENUM.optional().default('auto'),
+        reportMode: REPORT_MODE_ENUM.optional().default('emergency'),
+    })
+    .superRefine((data, ctx) => {
+        if (!data.audio && data.description.length < 10) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['description'],
+                message: 'Description must be at least 10 characters unless audio is provided',
+            });
+        }
+    });
 
 export const chatRequestSchema = z.object({
     message: z.string()
@@ -76,6 +103,8 @@ export const aiAnalysisResponseSchema = z.object({
     confidence: CONFIDENCE_ENUM.optional(),
     clarifyingQuestions: z.array(z.string().trim().min(1)).max(2).optional(),
     hazardCategory: HAZARD_CATEGORY_ENUM.optional(),
+    detectedLanguage: z.string().trim().min(1).optional(),
+    transcript: z.string().trim().min(1).optional(),
 });
 
 export type AnalyzeRequestBody = z.infer<typeof analyzeRequestSchema>;

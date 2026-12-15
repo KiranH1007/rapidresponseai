@@ -14,6 +14,7 @@ interface AnalysisDisplayProps {
   result: AnalysisResult;
   location?: Location | null;
   onReset: () => void;
+  onOpenConsole?: () => void;
   chatHistory: ChatMessage[];
   onSendMessage: (message: string) => void;
   isChatLoading: boolean;
@@ -67,6 +68,7 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
   result,
   location,
   onReset,
+  onOpenConsole,
   chatHistory,
   onSendMessage,
   isChatLoading,
@@ -185,7 +187,17 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
           </div>
         )}
 
-        {/* User-first triage flow: 1. Summary -> 2. Immediate Actions -> 3. What NOT to Do -> 4. Calm Emergency & Handoff Bar */}
+        {/* Voice Transcript (shown when analyzed from multilingual audio input) */}
+        {result.transcript && (
+          <div className="rounded-lg bg-slate-900/60 border border-cyan-500/30 px-3.5 py-2.5 text-xs sm:text-sm text-slate-200">
+            <span className="font-semibold text-cyan-300">
+              Voice Transcript{result.detectedLanguage ? ` (${result.detectedLanguage})` : ''}:
+            </span>{' '}
+            {result.transcript}
+          </div>
+        )}
+
+        {/* User-first triage flow: 1. Summary -> 2. Site SOP Match -> 3. Immediate Actions -> 4. What NOT to Do -> 5. Calm Handoff Bar */}
         <div className="space-y-4">
           <div>
             <div className="flex justify-between items-center mb-1.5">
@@ -201,6 +213,30 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
             </div>
             <p className="bg-slate-700/40 p-3.5 rounded-md text-sm sm:text-base text-slate-200 border border-slate-600/80">{result.summary}</p>
           </div>
+
+          {result.sopReference && (
+            <div
+              data-testid="sop-reference"
+              className="rounded-lg bg-slate-900/60 border border-cyan-500/40 p-3.5 space-y-1"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-cyan-300">
+                  Matched Site SOP · {result.sopReference.code}
+                </span>
+                {onOpenConsole && (
+                  <button
+                    type="button"
+                    onClick={onOpenConsole}
+                    className="text-xs font-medium text-cyan-200 hover:text-white underline"
+                  >
+                    View in EHS Control Room
+                  </button>
+                )}
+              </div>
+              <p className="text-sm font-semibold text-white">{result.sopReference.title}</p>
+              <p className="text-xs sm:text-sm text-slate-300">{result.sopReference.directive}</p>
+            </div>
+          )}
 
           <div>
             <h3 className="text-base font-semibold text-cyan-300 mb-1.5 flex items-center">

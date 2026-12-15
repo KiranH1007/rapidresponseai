@@ -26,6 +26,27 @@ export type HazardCategory =
   | 'Security_Threat'
   | 'General';
 
+/** Intake mode differentiating immediate emergencies from daily near-miss hazard logs. */
+export type ReportMode = 'emergency' | 'near_miss';
+
+/** Supported multilingual voice input language hints. */
+export type VoiceLanguage = 'en-IN' | 'hi-IN' | 'hinglish' | 'auto';
+
+/** Compressed browser audio recording payload sent to `/api/analyze`. */
+export interface AudioPayload {
+  inlineData: {
+    data: string;
+    mimeType: 'audio/webm' | 'audio/mp4' | 'audio/ogg' | 'audio/wav';
+  };
+}
+
+/** Grounded site-specific Standard Operating Procedure matched to a hazard category. */
+export interface SopReference {
+  code: string;
+  title: string;
+  directive: string;
+}
+
 /**
  * Structured emergency triage assessment returned by `POST /api/analyze`.
  */
@@ -38,10 +59,26 @@ export interface AnalysisResult {
   confidence?: ConfidenceLevel;
   clarifyingQuestions?: string[];
   hazardCategory?: HazardCategory;
+  reportMode?: ReportMode;
+  sopReference?: SopReference;
+  detectedLanguage?: string;
+  transcript?: string;
+  latencyMs?: number;
   emergencyNumber?: string;
   nearbyResources: NearbyResource[];
   isFallback?: boolean;
   fallbackReason?: string;
+}
+
+/** Operational incident log item tracked in the EHS Control Room console. */
+export interface IncidentRecord {
+  id: string;
+  createdAt: string;
+  description: string;
+  location: Location;
+  result: AnalysisResult;
+  status: 'Open' | 'Dispatched' | 'Resolved';
+  chatHistory: ChatMessage[];
 }
 
 export interface Location {

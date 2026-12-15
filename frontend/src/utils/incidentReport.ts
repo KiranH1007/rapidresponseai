@@ -88,10 +88,19 @@ export function buildEhsIncidentReport({
     `- **AI Confidence:** ${confidenceLabel}`,
     `- **Recommended Dispatch:** ${result.resourceType} (Emergency Number: ${emergencyNumber})`,
     `- **Assessment Mode:** ${modeLabel}`,
+    `- **Report Type:** ${result.reportMode === 'near_miss' ? 'Near-Miss / Hazard Log' : 'Emergency Triage'}`,
+    ...(result.detectedLanguage ? [`- **Detected Voice Language:** ${result.detectedLanguage}`] : []),
+    ...(result.sopReference
+      ? [`- **Matched Site SOP:** ${result.sopReference.code} — ${result.sopReference.title}`]
+      : []),
     `- **GPS Coordinates:** ${locationLine}`,
     '',
     '## Incident Summary',
     result.summary,
+    ...(result.transcript ? ['', '## Voice Transcript', result.transcript] : []),
+    ...(result.sopReference
+      ? ['', '## Site SOP Directive', `${result.sopReference.code}: ${result.sopReference.directive}`]
+      : []),
     '',
     '## Immediate Stabilization Actions',
     ...result.actionList.map((step, index) => `${index + 1}. ${step}`),

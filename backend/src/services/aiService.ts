@@ -18,12 +18,15 @@ import {
 import type {
     AIProvider,
     AiAnalysisPayload,
+    AudioInput,
     ChatHistoryEntry,
     ChatSession,
     Coordinates,
     ImageInput,
     NearbyResource,
+    ReportMode,
     ResourceType,
+    VoiceLanguage,
 } from '../types/triage.js';
 
 // ─── Response Schema (shared across all providers) ────────────────────────────
@@ -115,28 +118,38 @@ export class GeminiProvider implements AIProvider {
     }
 
     /**
-     * Runs multimodal emergency triage analysis under a strict timeout and Zod schema.
+     * Runs multimodal emergency triage analysis (text, photo, and/or multilingual voice audio)
+     * under a strict timeout and Zod schema.
      *
      * Args:
-     *     params ({ description: string, location: Coordinates, imagePart?: ImageInput | null }): Triage inputs.
+     *     params ({ description, location, imagePart?, audioPart?, language?, reportMode? }): Triage inputs.
      *
      * Returns:
-     *     Promise<AiAnalysisPayload>: Validated severity, summary, actionList, doNotDo, resourceType.
+     *     Promise<AiAnalysisPayload>: Validated severity, summary, actionList, doNotDo, resourceType, and optional transcript.
      */
     async analyzeEmergency({
         description,
         location,
         imagePart,
+        audioPart,
+        language = 'auto',
+        reportMode = 'emergency',
     }: {
         description: string;
         location: Coordinates;
         imagePart?: ImageInput | null;
+        audioPart?: AudioInput | null;
+        language?: VoiceLanguage;
+        reportMode?: ReportMode;
     }): Promise<AiAnalysisPayload> {
-        const systemInstruction = `You are a highly efficient and concise Emergency Triage and EHS Incident Analyst.
-        Your job is to rapidly assess an emergency or worksite incident based on the user's description, any provided images, and location.
-        You must classify severity, assign hazardCategory, assign confidence ('high', 'medium', or 'low'), optionally list up to 2 short yes/no clarifyingQuestions if key scene details are missing,
-        provide a brief summary suitable for first responders/EHS officers, list 3-5 immediate actionable steps in actionList,
+        const systemInstruction = `You are a highly efficient and concise Emergency Triage and Industrial EHS Incident Analyst.
+        Your job is to rapidly assess an emergency or worksite near-miss hazard based on the user's text, spoken audio (including English, Hindi, and code-mixed Hinglish), provided images, and location.
+        Report Mode: ${reportMode === 'near_miss' ? 'Near-Miss / Hazard Log (preventive plant hazard report unless immediate danger exists)' : 'Active Emergency Triage'}.
+        Preferred Voice Language Hint: ${language}.
+        You must classify severity, assign hazardCategory, assign confidence ('high', 'medium', or 'low'), optionally list up to 2 short binary yes/no clarifyingQuestions if key scene details are missing,
+        provide a brief summary in clear English suitable for first responders/EHS officers, list 3-5 immediate actionable steps in actionList,
         list 2-4 critical "What NOT to do" safety warnings in doNotDo, and recommend the most relevant resourceType to dispatch.
+        If audio is provided, populate detectedLanguage (e.g. "Hindi", "Hinglish", "English") and transcript (concise English translation + key original phrases).
         Tailor actionList directly to every reported casualty count and symptom (for example, respiratory distress, bleeding, burns, or entrapment) using practical bystander-safe actions only (never assume clinical gear like oxygen tanks).
         Every entry in clarifyingQuestions MUST be a short binary yes/no question starting with Is, Are, Do, Does, Has, Have, or Can (never open-ended "What" or "How" questions).
         Your response MUST STRICTLY adhere to the JSON Schema.
@@ -144,14 +157,17 @@ export class GeminiProvider implements AIProvider {
         Always consider the local context (country, region) when providing emergency guidance.
         Frame all advice strictly as informational first-response guidance, never medical diagnosis, clinical commands, or medication dosage prescriptions.`;
 
-        const userMessageParts: Array<{ text: string } | ImageInput> = [
+        const userMessageParts: Array<{ text: string } | ImageInput | AudioInput> = [
             {
-                text: `Analyze the following accident scene and return a JSON object with your assessment. Do not add any other text outside the JSON. Description: ${description}. Location: Latitude ${location.latitude}, Longitude ${location.longitude}.`,
+                text: `Analyze the following worksite incident and return a JSON object matching the schema. Description: ${description || '(See attached voice audio recording)'}. Location: Latitude ${location.latitude}, Longitude ${location.longitude}.`,
             },
         ];
 
         if (imagePart?.inlineData) {
             userMessageParts.push(imagePart);
+        }
+        if (audioPart?.inlineData) {
+            userMessageParts.push(audioPart);
         }
 
         const responseSchema = {
@@ -165,6 +181,8 @@ export class GeminiProvider implements AIProvider {
                 confidence: { type: Type.STRING, enum: [...CONFIDENCE_LEVELS] },
                 clarifyingQuestions: { type: Type.ARRAY, items: { type: Type.STRING } },
                 hazardCategory: { type: Type.STRING, enum: [...HAZARD_CATEGORIES] },
+                detectedLanguage: { type: Type.STRING },
+                transcript: { type: Type.STRING },
             },
             required: ['severity', 'summary', 'actionList', 'doNotDo', 'resourceType', 'confidence', 'hazardCategory'],
         };

@@ -53,6 +53,7 @@ describe('Express API Integration', () => {
                     description: 'short',
                     location: { latitude: 200, longitude: 77 },
                     image: { inlineData: { data: 'abc', mimeType: 'image/gif' } },
+                    audio: { inlineData: { data: '', mimeType: 'audio/mp3' } },
                 });
 
             expect(res.status).toBe(400);
@@ -117,6 +118,8 @@ describe('Express API Integration', () => {
             expect(res.body.analysis.nearbyResources).toHaveLength(1);
             expect(res.body.analysis.isFallback).toBe(false);
             expect(res.body.analysis.emergencyNumber).toBe('112');
+            expect(res.body.analysis.sopReference?.code).toBe('SOP-FIRE-01');
+            expect(typeof res.body.analysis.latencyMs).toBe('number');
             expect(spyLogger.info).toHaveBeenCalledWith(
                 expect.objectContaining({
                     action: 'analyze_complete',
@@ -126,6 +129,40 @@ describe('Express API Integration', () => {
                 }),
                 expect.any(String)
             );
+        });
+
+        it('accepts multilingual voice audio without text description and resolves transcript + SOP', async () => {
+            const mockAi: AIProvider = {
+                name: 'mock',
+                analyzeEmergency: vi.fn().mockResolvedValueOnce({
+                    severity: 'Critical',
+                    summary: 'Toxic ammonia leak reported in Hinglish near scrubber bay.',
+                    actionList: ['Evacuate upwind immediately.'],
+                    doNotDo: ['Do NOT enter without SCBA.'],
+                    resourceType: 'Fire_Rescue',
+                    confidence: 'high',
+                    hazardCategory: 'Chemical_Hazmat',
+                    detectedLanguage: 'Hinglish',
+                    transcript: 'Bay 2 mein gas leak hai, two workers coughing.',
+                }),
+                createChatSession: vi.fn(),
+            };
+            const app = createApp({ aiService: mockAi, logger: silentLogger, enableRateLimit: false });
+
+            const res = await request(app)
+                .post('/api/analyze')
+                .send({
+                    description: '',
+                    audio: { inlineData: { data: 'UklGRg==', mimeType: 'audio/webm' } },
+                    language: 'hinglish',
+                    reportMode: 'emergency',
+                    location: sampleLocation,
+                });
+
+            expect(res.status).toBe(200);
+            expect(res.body.analysis.detectedLanguage).toBe('Hinglish');
+            expect(res.body.analysis.transcript).toContain('gas leak');
+            expect(res.body.analysis.sopReference?.code).toBe('SOP-CHEM-04');
         });
 
         it('falls back to deterministic safety rules when AI times out', async () => {
