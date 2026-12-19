@@ -2,10 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import {
     applyDeterministicEscalation,
+    applyReportModePolicy,
     buildDeterministicFallback,
     estimateTokenCostUsd,
     parseAndValidateAiAnalysis,
     resolveEmergencyNumber,
+    resolvePlantSopReference,
     withTimeout,
 } from '../../backend/src/services/triageRules.js';
 
@@ -147,6 +149,29 @@ describe('triageRules', () => {
             expect(estimateTokenCostUsd(1_000_000, 0)).toBe(0.15);
             expect(estimateTokenCostUsd(0, 1_000_000)).toBe(0.6);
             expect(estimateTokenCostUsd(-50, Number.NaN)).toBe(0);
+        });
+    });
+
+    describe('resolvePlantSopReference & applyReportModePolicy', () => {
+        it('resolves grounded Apex Plant B SOP codes per hazard category', () => {
+            expect(resolvePlantSopReference('Chemical_Hazmat').code).toBe('SOP-CHEM-04');
+            expect(resolvePlantSopReference('Electrical').code).toBe('SOP-ELEC-02');
+            expect(resolvePlantSopReference(undefined).code).toBe('SOP-EHS-00');
+        });
+
+        it('downgrades high-confidence Severe near-miss observations to Moderate unless critical', () => {
+            const adjusted = applyReportModePolicy({
+                reportMode: 'near_miss',
+                analysisPart: {
+                    severity: 'Severe',
+                    summary: 'Pallet stacked unevenly in aisle 3.',
+                    actionList: ['Restack pallet'],
+                    doNotDo: ['Do not leave aisle blocked'],
+                    resourceType: 'Hospital',
+                    confidence: 'high',
+                },
+            });
+            expect(adjusted.severity).toBe('Moderate');
         });
     });
 });

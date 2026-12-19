@@ -4,30 +4,67 @@
  * Isolates payload encoding, response normalization, and stateless chat history
  * so UI components remain decoupled from transport details.
  */
-import type { AnalysisResult, Location, ChatMessage } from '../types';
+import type {
+  AnalysisResult,
+  AudioPayload,
+  ChatMessage,
+  Location,
+  ReportMode,
+  VoiceLanguage,
+} from '../types';
+
+export interface StartAnalysisOptions {
+  audio?: AudioPayload | null;
+  language?: VoiceLanguage;
+  reportMode?: ReportMode;
+}
 
 /**
- * Converts a browser File into a base64 inlineData payload for `/api/analyze`.
+ * Converts a browser Blob or File into a base64 inlineData payload.
  *
  * Args:
- *     file (File): Validated JPEG, PNG, or WebP image selected by the user.
+ *     blob (Blob): Validated image or audio media blob.
+ *     mimeType (string): Normalized MIME type for the API payload.
  *
  * Returns:
- *     Promise<{ inlineData: { data: string, mimeType: string } }>: Base64 image part.
+ *     Promise<{ inlineData: { data: string, mimeType: string } }>: Base64 media part.
  */
-const fileToGenerativePart = async (file: File) => {
-  const base64EncodedDataPromise = new Promise<string>((resolve) => {
+const blobToGenerativePart = async (blob: Blob, mimeType: string) => {
+  const base64Data = await new Promise<string>((resolve) => {
     const reader = new FileReader();
     reader.onloadend = () => {
-        if (typeof reader.result === 'string') {
-            resolve(reader.result.split(',')[1]);
-        }
+      if (typeof reader.result === 'string') {
+        resolve(reader.result.split(',')[1] || '');
+      }
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(blob);
   });
   return {
-    inlineData: { data: await base64EncodedDataPromise, mimeType: file.type },
+    inlineData: { data: base64Data, mimeType },
   };
+};
+
+/**
+ * Encodes a recorded browser audio Blob into an AudioPayload for `/api/analyze`.
+ *
+ * Args:
+ *     blob (Blob): Recorded audio clip (`<= 15s`).
+ *
+ * Returns:
+ *     Promise<AudioPayload>: Validated base64 audio payload.
+ */
+export const audioBlobToPayload = async (blob: Blob): Promise<AudioPayload> => {
+  const rawType = (blob.type || 'audio/webm').split(';')[0].trim();
+  const allowed: Array<AudioPayload['inlineData']['mimeType']> = [
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg',
+    'audio/wav',
+  ];
+  const mimeType = allowed.includes(rawType as AudioPayload['inlineData']['mimeType'])
+    ? (rawType as AudioPayload['inlineData']['mimeType'])
+    : 'audio/webm';
+  return (await blobToGenerativePart(blob, mimeType)) as AudioPayload;
 };
 
 /**
@@ -48,24 +85,24 @@ const fileToGenerativePart = async (file: File) => {
 export const startAnalysisChat = async (
   description: string,
   image: File | null,
-  location: Location
+  location: Location,
+  options: StartAnalysisOptions = {}
 ): Promise<{ analysis: AnalysisResult; chat: any; initialHistory: ChatMessage[] }> => {
-  
-  // Format the image for JSON transmission to our backend
-  let imagePayload = null;
-  if (image) {
-    imagePayload = await fileToGenerativePart(image);
-  }
+  // Format optional image/audio payloads for JSON transmission to our backend
+  const imagePayload = image ? await blobToGenerativePart(image, image.type) : null;
 
   // 1. Call our secure local backend instead of Google directly
   const response = await fetch('/api/analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-        description,
-        location,
-        image: imagePayload
-    })
+      description,
+      location,
+      image: imagePayload,
+      ...(options.audio ? { audio: options.audio } : {}),
+      ...(options.language ? { language: options.language } : {}),
+      ...(options.reportMode ? { reportMode: options.reportMode } : {}),
+    }),
   });
 
   if (!response.ok) {

@@ -21,6 +21,16 @@ export type HazardCategory =
     | 'Security_Threat'
     | 'General';
 
+export type ReportMode = 'emergency' | 'near_miss';
+
+export type VoiceLanguage = 'en-IN' | 'hi-IN' | 'hinglish' | 'auto';
+
+export interface SopReference {
+    code: string;
+    title: string;
+    directive: string;
+}
+
 export interface AiUsageMetrics {
     inputTokens: number;
     outputTokens: number;
@@ -39,6 +49,13 @@ export interface ImageInput {
     };
 }
 
+export interface AudioInput {
+    inlineData: {
+        data: string;
+        mimeType: 'audio/webm' | 'audio/mp4' | 'audio/ogg' | 'audio/wav';
+    };
+}
+
 export interface NearbyResource {
     title: string;
     uri: string;
@@ -53,6 +70,8 @@ export interface AiAnalysisPayload {
     confidence?: ConfidenceLevel;
     clarifyingQuestions?: string[];
     hazardCategory?: HazardCategory;
+    detectedLanguage?: string;
+    transcript?: string;
     usage?: AiUsageMetrics;
 }
 
@@ -60,6 +79,8 @@ export interface TriageAnalysisPart extends AiAnalysisPayload {
     confidence: ConfidenceLevel;
     clarifyingQuestions: string[];
     hazardCategory: HazardCategory;
+    reportMode?: ReportMode;
+    sopReference?: SopReference;
     emergencyNumber: string;
     isFallback: boolean;
     fallbackReason?: string;
@@ -67,6 +88,7 @@ export interface TriageAnalysisPart extends AiAnalysisPayload {
 
 export interface AnalysisResult extends TriageAnalysisPart {
     nearbyResources: NearbyResource[];
+    latencyMs?: number;
 }
 
 export interface ChatHistoryPart {
@@ -89,6 +111,9 @@ export interface AIProvider {
         description: string;
         location: Coordinates;
         imagePart?: ImageInput | null;
+        audioPart?: AudioInput | null;
+        language?: VoiceLanguage;
+        reportMode?: ReportMode;
     }): Promise<AiAnalysisPayload>;
     discoverNearbyResources?(params: {
         resourceType: ResourceType;

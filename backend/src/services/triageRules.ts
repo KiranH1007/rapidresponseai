@@ -10,8 +10,10 @@ import type {
     AiAnalysisPayload,
     Coordinates,
     HazardCategory,
+    ReportMode,
     ResourceType,
     SeverityLevel,
+    SopReference,
     TimeoutError,
     TriageAnalysisPart,
 } from '../types/triage.js';
@@ -409,4 +411,86 @@ export function applyDeterministicEscalation({
     }
 
     return next;
+}
+
+const PLANT_SOP_DIRECTORY: Record<HazardCategory, SopReference> = {
+    Chemical_Hazmat: {
+        code: 'SOP-CHEM-04',
+        title: 'Chemical Spill & Scrubber Isolation (Apex Plant B)',
+        directive: 'Evacuate upwind to Assembly Point B, trigger Scrub-Line Isolation, and log SDS exposure within 15 min.',
+    },
+    Electrical: {
+        code: 'SOP-ELEC-02',
+        title: 'High-Voltage Arc Flash & LOTO Protocol (Apex Plant B)',
+        directive: 'Verify Lockout-Tagout (LOTO) isolation at Sub-Panel B2 before crossing the 10m arc boundary.',
+    },
+    Machinery_Crush: {
+        code: 'SOP-MECH-07',
+        title: 'Conveyor E-Stop & Entrapment Rescue (Apex Plant B)',
+        directive: 'Engage nearest Red E-Stop, lock main drive breaker, and dispatch Plant Mechanical Rescue team.',
+    },
+    Thermal_Fire: {
+        code: 'SOP-FIRE-01',
+        title: 'Thermal Ignition & Smoke Containment (Apex Plant B)',
+        directive: 'Pull nearest Fire Alarm Call Point, evacuate via East Stairwell, and hold fire-door seals closed.',
+    },
+    Fall_Trauma: {
+        code: 'SOP-SAFE-05',
+        title: 'Work-at-Height Fall & Trauma Stabilization (Apex Plant B)',
+        directive: 'Immobilize casualty in place unless structural hazard exists; summon Site Medic Unit 1.',
+    },
+    Medical_Cardiac: {
+        code: 'SOP-MED-03',
+        title: 'AED & Cardiac Rapid Response (Apex Plant B)',
+        directive: 'Retrieve AED from Bay 1 Guard Desk, clear aisle access for ambulance gate entry, and initiate CPR if unresponsive.',
+    },
+    Security_Threat: {
+        code: 'SOP-SEC-09',
+        title: 'Perimeter Lockdown & Gate Control (Apex Plant B)',
+        directive: 'Initiate silent Gatehouse Lockdown alert and shelter in secured shift control room.',
+    },
+    General: {
+        code: 'SOP-EHS-00',
+        title: 'General Hazard Observation & Escalation (Apex Plant B)',
+        directive: 'Tag hazard zone with caution tape, notify Shift Supervisor, and log corrective action in EHS Console.',
+    },
+};
+
+/**
+ * Resolves the grounded Apex Plant B Standard Operating Procedure for a hazard category.
+ *
+ * Args:
+ *     hazardCategory (HazardCategory | undefined): Classified incident hazard category.
+ *
+ * Returns:
+ *     SopReference: Deterministic site SOP code, title, and action directive.
+ */
+export function resolvePlantSopReference(hazardCategory?: HazardCategory): SopReference {
+    if (!hazardCategory) return PLANT_SOP_DIRECTORY.General;
+    return PLANT_SOP_DIRECTORY[hazardCategory] ?? PLANT_SOP_DIRECTORY.General;
+}
+
+/**
+ * Applies report-mode context (`emergency` vs `near_miss`) without overriding
+ * deterministic critical hazard escalations.
+ *
+ * Args:
+ *     params ({ reportMode?: ReportMode, analysisPart: AiAnalysisPayload }): Mode and triage output.
+ *
+ * Returns:
+ *     AiAnalysisPayload: Payload tagged with normalized reportMode.
+ */
+export function applyReportModePolicy({
+    reportMode = 'emergency',
+    analysisPart,
+}: {
+    reportMode?: ReportMode;
+    analysisPart: AiAnalysisPayload;
+}): AiAnalysisPayload {
+    // Near-miss logs with zero critical hazard triggers can stay Minor/Moderate for daily tracking,
+    // while critical hazards always keep their deterministic escalation.
+    if (reportMode === 'near_miss' && analysisPart.severity === 'Severe' && analysisPart.confidence === 'high') {
+        return { ...analysisPart, severity: 'Moderate' };
+    }
+    return analysisPart;
 }

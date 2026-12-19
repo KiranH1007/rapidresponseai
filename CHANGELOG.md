@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Refined `README.md`, `docs/PRODUCT.md`, and `docs/ROADMAP.md` to enforce vendor-neutral, model-agnostic product positioning, align Phase 3–4 with the Golden EHS safety eval harness and cost telemetry, and fix the stale `server/triageRules.mjs` reference in `README.md`
 
 ### Added
+- B2B EHS Voice-First Intake & Control Room Console (`feat/phase3-ehs-voice-console`):
+  - Hybrid multilingual voice capture (`en-IN` / `hi-IN` free browser Web Speech + 15s compressed `MediaRecorder` audio clip fallback for Hinglish/unsupported browsers) across `EmergencyForm.tsx`, `geminiService.ts`, `validation.ts`, `aiService.ts`, and `app.ts`
+  - `Emergency` vs `Near-Miss / Hazard Log` intake modes (`reportMode`) and 5 icon-coded industrial EHS hazard cards (`Chemical / Gas`, `Electrical / Arc`, `Machinery / Crush`, `Fire / Smoke`, `Fall / Medical`) for Apex Plant B — Bengaluru
+  - Grounded Apex Plant B SOP lookup (`resolvePlantSopReference` in `triageRules.ts`) displayed in `AnalysisDisplay.tsx`, `EhsControlRoom.tsx`, and Markdown EHS exports (`incidentReport.ts`)
+  - `EhsControlRoom.tsx` responder dashboard with live safety-eval/unit-economics KPI strip, seeded + live shift incident queue, dispatch/resolve status controls, and header workspace switcher (`Header.tsx`, `App.tsx`)
 - Phase 3 Slice 2 UI (`frontend/`): Confidence & hazard category badges with low-confidence escalation guidance and 1-click Markdown EHS Incident Report export (`AnalysisDisplay.tsx`, `utils/incidentReport.ts`), 1-tap clarifying question quick-reply chips (`FollowUpChat.tsx`), and 1-tap worksite EHS hazard presets (`EmergencyForm.tsx`)
 - Phase 3 Golden EHS & Safety Evaluation Suite (`tests/evals/goldenCases.ts`, `tests/evals/safetyEval.test.ts`) verifying `100%` critical escalation recall, low-confidence escalation guard, malformed/adversarial safety recovery, and `< $0.01/triage` token cost bounds
 - Confidence tier (`confidence`), up to 2 `clarifyingQuestions`, `hazardCategory`, and industrial EHS critical escalation rules (`Electrical`, `Chemical_Hazmat`, `Machinery_Crush`) across `backend/src/types/triage.ts`, `backend/src/schemas/validation.ts`, `backend/src/services/triageRules.ts`, `backend/src/services/aiService.ts`, and `frontend/src/types.ts`

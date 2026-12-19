@@ -173,4 +173,33 @@ describe('AnalysisDisplay', () => {
     expect(criticalLink).toHaveClass('bg-amber-500/15');
     expect(criticalLink).not.toHaveClass('bg-red-600');
   });
+
+  it('displays grounded Site SOP card, voice transcript, and Control Room button', async () => {
+    const user = userEvent.setup();
+    const onOpenConsole = vi.fn();
+    render(
+      <AnalysisDisplay
+        result={{
+          ...sampleResult,
+          detectedLanguage: 'Hinglish',
+          transcript: 'Bay 2 mein gas leak hai',
+          sopReference: {
+            code: 'SOP-CHEM-04',
+            title: 'Chemical Spill & Scrubber Isolation (Apex Plant B)',
+            directive: 'Evacuate upwind to Assembly Point B.',
+          },
+        }}
+        onReset={vi.fn()}
+        onOpenConsole={onOpenConsole}
+        chatHistory={[]}
+        onSendMessage={vi.fn()}
+        isChatLoading={false}
+      />
+    );
+
+    expect(screen.getByText(/voice transcript \(hinglish\):/i)).toBeInTheDocument();
+    expect(screen.getByTestId('sop-reference')).toHaveTextContent('SOP-CHEM-04');
+    await user.click(screen.getByRole('button', { name: /view in ehs control room/i }));
+    expect(onOpenConsole).toHaveBeenCalledTimes(1);
+  });
 });
