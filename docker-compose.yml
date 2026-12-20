@@ -1,0 +1,139 @@
+# ==============================================================================
+# Rapid Response AI — Local Enterprise Development Stack
+# ==============================================================================
+# Starts a local PostgreSQL 16 instance and the hardened non-root Node 20 app
+# container. Copy `.env.example` to `.env` before running:
+#
+#   cp .env.example .env
+#   docker compose up --build
+#
+# All host ports bind to 127.0.0.1 only so the dev stack is never exposed on
+# your LAN. No production secrets are hardcoded in this file.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rapidresponse}
+      # Local-dev-only fallback; override via .env outside ephemeral dev machines.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rapidresponse_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-rapidresponse}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-rapidresponse} -d ${POSTGRES_DB:-rapidresponse}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - rapidresponse_internal
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    environment:
+      # --- Runtime & HTTP ---
+      NODE_ENV: production
+      PORT: "8080"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3001,http://localhost:8080}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-30}
+
+      # --- PostgreSQL (uses Compose internal DNS name `postgres`) ---
+      DATABASE_URL: postgresql://${POSTGRES_USER:-rapidresponse}:${POSTGRES_PASSWORD:-rapidresponse_dev_only}@postgres:5432/${POSTGRES_DB:-rapidresponse}
+      PG_POOL_MAX: ${PG_POOL_MAX:-10}
+      PG_CONNECTION_TIMEOUT_MS: ${PG_CONNECTION_TIMEOUT_MS:-5000}
+      PG_IDLE_TIMEOUT_MS: ${PG_IDLE_TIMEOUT_MS:-30000}
+
+      # --- AI Providers (injected from host .env; empty starts in degraded fallback mode) ---
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_ANALYZE_TIMEOUT_MS: ${AI_ANALYZE_TIMEOUT_MS:-8000}
+      AI_GROUNDING_TIMEOUT_MS: ${AI_GROUNDING_TIMEOUT_MS:-5000}
+      AI_CHAT_TIMEOUT_MS: ${AI_CHAT_TIMEOUT_MS:-8000}
+      AI_SECONDARY_PROVIDER: ${AI_SECONDARY_PROVIDER:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+      # --- Auth & Sessions (console adapters keep local dev free of paid SMS/email keys) ---
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SHIFT_QR_SECRET: ${SHIFT_QR_SECRET:-}
+      # Default false for local HTTP Compose; set true behind HTTPS/Cloud Run edge.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      OTP_PROVIDER: console
+      EMAIL_PROVIDER: console
+      SSO_PROVIDER: ${SSO_PROVIDER:-none}
+
+      # --- Outbound Webhooks ---
+      WEBHOOK_ENCRYPTION_KEY: ${WEBHOOK_ENCRYPTION_KEY:-}
+      WEBHOOK_TIMEOUT_MS: ${WEBHOOK_TIMEOUT_MS:-5000}
+      WEBHOOK_ALLOW_PRIVATE_URLS: ${WEBHOOK_ALLOW_PRIVATE_URLS:-false}
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - rapidresponse_internal
+
+volumes:
+  postgres_data:
+
+networks:
+  rapidresponse_internal:
+    driver: bridge
