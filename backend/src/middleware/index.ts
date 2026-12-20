@@ -21,15 +21,24 @@ export interface RequestWithCorrelation extends Request {
 
 export const logger = pino({
     level: process.env.LOG_LEVEL || 'info',
-    // Never log raw PII, authorization headers, or base64 image payloads
+    // Never log raw PII, credentials/OTPs, media blobs, or exact GPS coordinates
     redact: {
         paths: [
             'req.headers.authorization',
             'req.headers.cookie',
             'req.body.image',
+            'req.body.audio',
             'req.body.description',
+            'req.body.location',
             '*.image',
+            '*.audio',
+            '*.location',
             '*.inlineData',
+            '*.password',
+            '*.pin',
+            '*.otp',
+            '*.phone',
+            '*.token',
         ],
         censor: '[REDACTED]',
     },
