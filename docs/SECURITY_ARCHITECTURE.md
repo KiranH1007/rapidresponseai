@@ -2,7 +2,7 @@
 
 **Status:** Active Enterprise Baseline  
 **Scope:** Multi-tenant backend API, frontline BYOD intake, admin console, outbound webhooks, AI triage adapters, and production container runtime.  
-**Related Specs:** [AGENTS.md](../AGENTS.md) · [ENTERPRISE_ARCHITECTURE.md](strategy/ENTERPRISE_ARCHITECTURE.md)
+**Related Specs:** [AGENTS.md](../AGENTS.md) · [ARCHITECTURE.md](./ARCHITECTURE.md) · [SECURITY.md](../SECURITY.md)
 
 ---
 
