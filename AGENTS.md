@@ -9,9 +9,9 @@
 `rapidresponseai` is a multimodal emergency triage assistant (text, voice, images, and GPS coordinates) built with React, TypeScript, Vite, Tailwind CSS, Express, Zod, Pino, and Google Gemini.
 
 - **Current Active Runtime:**
-  - Backend entry & modules: `backend/src/` (`server.ts`, `app.ts`, `schemas/validation.ts`, `services/triageRules.ts`, `services/aiService.ts`, `middleware/index.ts`, `types/triage.ts`) compiled to `backend/dist/`
-  - Frontend entry & modules: `frontend/index.html`, `frontend/src/` (`App.tsx`, `main.tsx`, `index.css`, `types.ts`, `components/`, `services/`) compiled to `dist/`
-  - Containerization: `Dockerfile` (multi-stage Node 20 Alpine + `pnpm`)
+  - Backend entry & modules: `backend/src/` (`server.ts`, `app.ts`, `enterpriseBootstrap.ts`, `db/`, `auth/`, `routes/`, `schemas/validation.ts`, `services/{triageRules,aiService,sopService,webhookService}.ts`, `middleware/index.ts`, `types/{triage,enterprise}.ts`) compiled to `backend/dist/`
+  - Frontend entry & modules: `frontend/index.html`, `frontend/src/` (`App.tsx`, `main.tsx`, `index.css`, `types.ts`, `types/enterprise.ts`, `pages/`, `components/`, `services/{geminiService,enterpriseApi}.ts`, `utils/`) compiled to `dist/`
+  - Containerization & Local Stack: `Dockerfile` (multi-stage Node 20 Alpine + `tini` + non-root `USER node` + `pnpm`), `docker-compose.yml` (`postgres:16-alpine` + hardened app), `.env.example`
 - **Deferred Infrastructure Directory:**
   - `infra/k8s/` — Kubernetes manifests (**currently empty/deferred**; do not wire into CI or require local cluster tooling until activated)
 - **Do not break the active build:** `pnpm run build` (`tsc && vite build && tsc -p backend/tsconfig.json`) and `pnpm run server` must remain operational during all incremental migrations.
@@ -94,7 +94,7 @@ Because `rapidresponseai` operates in high-stress accident and emergency scenari
    - Update affected documentation atomically in the same branch/PR:
      - Google-style docstrings and why-focused comments in touched files
      - `README.md` (if setup, env vars, scripts, or user-facing behavior changed)
-     - `docs/ARCHITECTURE.md` and/or `docs/ADRs/NNN-<slug>.md` (if architecture, data flow, or key technical decisions changed)
+     - `docs/ARCHITECTURE.md`, `docs/SECURITY_ARCHITECTURE.md`, `docs/PRODUCT.md`, `docs/ROADMAP.md`, and/or `docs/ADRs/NNN-<slug>.md` (if architecture, security, product scope, data flow, or key technical decisions changed)
      - `CHANGELOG.md` under `[Unreleased]`
 3. **Verification:**
    - Run verification commands after your final edit and report exact observed outputs—never claim unverified passes.
