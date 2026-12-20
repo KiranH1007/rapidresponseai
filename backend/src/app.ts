@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express, type NextFunction, type Response } from 'express';
 import helmet from 'helmet';
@@ -35,6 +36,7 @@ import {
     resolvePlantSopReference,
     withTimeout,
 } from './services/triageRules.js';
+import type { EnterpriseAppHooks } from './types/enterprise.js';
 import type {
     AiUsageMetrics,
     AnalysisResult,
@@ -43,22 +45,46 @@ import type {
     TriageAnalysisPart,
 } from './types/triage.js';
 
+export interface ExtendedCreateAppOptions extends CreateAppOptions {
+    enterprise?: EnterpriseAppHooks;
+}
+
+/**
+ * Reads the package version from root `package.json` so `/api/health` never drifts.
+ *
+ * Returns:
+ *     string: Semantic version string, or `'0.0.0'` if unreadable.
+ */
+function readPackageVersion(): string {
+    try {
+        const currentDir = path.dirname(fileURLToPath(import.meta.url));
+        const pkgPath = path.resolve(currentDir, '../../package.json');
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as { version?: string };
+        return pkg.version || '0.0.0';
+    } catch {
+        return '0.0.0';
+    }
+}
+
+const APP_VERSION = readPackageVersion();
+
 /**
  * Builds and configures the Express application instance.
  *
  * Args:
- *     options (CreateAppOptions): Dependency overrides (`aiService`, `logger`, `enableRateLimit`, `chatTimeoutMs`, `staticDir`).
+ *     options (ExtendedCreateAppOptions): Dependency overrides (`aiService`, `logger`, `enableRateLimit`, `chatTimeoutMs`, `staticDir`, `enterprise`).
  *
  * Returns:
  *     Express: Configured Express application.
  */
-export function createApp(options: CreateAppOptions = {}): Express {
+export function createApp(options: ExtendedCreateAppOptions = {}): Express {
     const {
         aiService = null,
         logger = defaultLogger,
         enableRateLimit = true,
         chatTimeoutMs = Number(process.env.AI_CHAT_TIMEOUT_MS || DEFAULT_CHAT_TIMEOUT_MS),
         staticDir,
+        enterprise,
     } = options;
 
     const app = express();
@@ -80,9 +106,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
         },
     }));
 
-    // ─── Body Parser ────────────────────────────────────────────────────────
+    // ─── Body & Cookie Parsers ──────────────────────────────────────────────
     // Cap payload at 50 MB to reject oversized camera RAW uploads before base64 decoding.
     app.use(express.json({ limit: '50mb' }));
+    app.use(cookieParser());
 
     // ─── CORS — restricted to known origins + same-origin SPA calls ─────────
     const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3001')
@@ -128,7 +155,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     app.get('/api/health', (_req, res: Response) => {
         res.json({
             status: aiService ? 'healthy' : 'degraded',
-            version: '1.2.0',
+            version: APP_VERSION,
             timestamp: new Date().toISOString(),
             uptime: process.uptime(),
             dependencies: {
@@ -139,6 +166,18 @@ export function createApp(options: CreateAppOptions = {}): Express {
             },
         });
     });
+
+    // ─── Enterprise Route Mount Hooks (Step 0 — wired post-merge) ───────────
+    const enterpriseRoutes = enterprise?.routes;
+    if (enterpriseRoutes?.auth) app.use('/api/auth', enterpriseRoutes.auth);
+    if (enterpriseRoutes?.orgs) app.use('/api/orgs', enterpriseRoutes.orgs);
+    if (enterpriseRoutes?.sites) app.use('/api/sites', enterpriseRoutes.sites);
+    if (enterpriseRoutes?.users) app.use('/api/users', enterpriseRoutes.users);
+    if (enterpriseRoutes?.kiosks) app.use('/api/kiosks', enterpriseRoutes.kiosks);
+    if (enterpriseRoutes?.allowlist) app.use('/api/allowlist', enterpriseRoutes.allowlist);
+    if (enterpriseRoutes?.incidents) app.use('/api/incidents', enterpriseRoutes.incidents);
+    if (enterpriseRoutes?.sops) app.use('/api/sops', enterpriseRoutes.sops);
+    if (enterpriseRoutes?.webhooks) app.use('/api/webhooks', enterpriseRoutes.webhooks);
 
     // ─── POST /api/analyze ──────────────────────────────────────────────────
     app.post(
