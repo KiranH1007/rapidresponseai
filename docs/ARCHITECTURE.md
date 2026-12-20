@@ -72,6 +72,6 @@ Schema defined in [`backend/src/db/schema.ts`](../backend/src/db/schema.ts) and 
 
 ### Workspace & Container Status
 - **`backend/`**: Strict TypeScript (`backend/src/` -> `backend/dist/`)
-- **`frontend/`**: React 19 + Vite + Tailwind CSS (`frontend/src/` -> `dist/`). Enterprise screens live in `frontend/src/pages/`; `EnterpriseShell.tsx` is ready to replace/toggle the root view in `frontend/src/App.tsx`.
+- **`frontend/`**: React 19 + Vite + Tailwind CSS (`frontend/src/` -> `dist/`). Enterprise screens live in `frontend/src/pages/` and are accessible from the **Enterprise** toggle in [`Header.tsx`](../frontend/src/components/Header.tsx) / [`App.tsx`](../frontend/src/App.tsx).
 - **Container & CI**: Multi-stage Node 20 Alpine `Dockerfile` (`tini`, non-root `USER node`, `HEALTHCHECK`), local `docker-compose.yml` (`postgres:16-alpine` + hardened read-only `app`), and `.github/workflows/ci.yml` (`typecheck`, `test:coverage`, `build`, SQL migration check, Docker non-root smoke test).
 - **`infra/k8s/`**: Empty placeholders — **deferred** until multi-region SLA or enterprise VPC requirements trigger activation ([ADR-003](./ADRs/003-deferred-kubernetes-deployment.md)).

@@ -9,14 +9,15 @@ interface HeaderProps {
   onSelectTab?: (tab: WorkspaceTab) => void;
   openIncidentCount?: number;
   onToggleHelp?: () => void;
+  onOpenEnterprise?: () => void;
 }
 
 /**
- * Industrial site navigation header switching between zero-login Field Intake
- * and the EHS Control Room console without distracting top-level chrome.
+ * Industrial site navigation header switching between zero-login Field Intake,
+ * the EHS Control Room console, and the optional Enterprise multi-tenant shell.
  *
  * Args:
- *     props (HeaderProps): Active workspace tab, switcher callback, open count, and help toggle.
+ *     props (HeaderProps): Active workspace tab, switcher callback, open count, help toggle, and enterprise toggle.
  *
  * Returns:
  *     React.ReactElement: Responsive sticky header bar.
@@ -26,6 +27,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectTab,
   openIncidentCount = 0,
   onToggleHelp,
+  onOpenEnterprise,
 }) => {
   return (
     <header className="bg-slate-900/90 border-b border-slate-800 backdrop-blur-sm sticky top-0 z-20">
@@ -78,6 +80,17 @@ export const Header: React.FC<HeaderProps> = ({
                   )}
                 </button>
               </nav>
+            )}
+
+            {onOpenEnterprise && (
+              <button
+                type="button"
+                onClick={onOpenEnterprise}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-xs sm:text-sm font-medium text-cyan-200 hover:text-white transition-colors"
+                title="Open Enterprise Admin, BYOD Intake & Auth Shell"
+              >
+                Enterprise
+              </button>
             )}
 
             {onToggleHelp && (

@@ -17,7 +17,7 @@
 ## 2. Immediate Pre-Pilot Follow-Ups
 
 1. **Runtime Persistence & Triage Hooks:** Wire Drizzle-backed `SopStore` and `WebhookStore` when `DATABASE_URL` is configured, and invoke `enterprise.sopLookup` + `enterprise.webhookDispatcher` inside `POST /api/analyze`.
-2. **Enterprise UI Activation:** Add `orgName` input on `LoginPage` signup, pass `orgId`/`siteId` to magic-link and OTP flows, add `POST /api/orgs` (or keep org creation strictly inside signup), and mount `EnterpriseShell.tsx` in `frontend/src/App.tsx`.
+2. **Enterprise UI Contract Polish:** Add `orgName` input on `LoginPage` signup, pass `orgId`/`siteId` to magic-link and OTP flows, and add `POST /api/orgs` (or keep org creation strictly inside signup). `EnterpriseShell` is now reachable via the Header **Enterprise** toggle.
 3. **Security Hardening Polish:** Persist and verify SSO `state` across `/start` -> `/callback` (CSRF guard when live IdP is enabled) and add DNS-resolution SSRF checks before webhook `fetch`.
 4. **Live Multimodal Telemetry:** Measure real 15s audio + image token COGS against `< $0.01`/triage budget and confirm DPDP/GDPR retention windows prior to storing real worker media.
 
