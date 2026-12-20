@@ -32,3 +32,8 @@ backend/dist
 
 # Test coverage output
 coverage
+
+# Private business / GTM strategy docs (kept locally, excluded from Git)
+docs/strategy/MARKET_RESEARCH.md
+docs/strategy/PITCH_DECK.md
+docs/strategy/USER_RESEARCH_KIT.md
