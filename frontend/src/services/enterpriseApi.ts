@@ -163,7 +163,7 @@ export interface EnterpriseApiClient {
  * Default browser API client pointing to same-origin `/api/*` endpoints.
  */
 export const enterpriseApi: EnterpriseApiClient = {
-  getSession: () => apiRequest<AuthSessionResponse>('/api/auth/session'),
+  getSession: () => apiRequest<AuthSessionResponse>('/api/auth/me'),
   login: (email, password) =>
     apiRequest<AuthSessionResponse>('/api/auth/login', {
       method: 'POST',
@@ -176,7 +176,7 @@ export const enterpriseApi: EnterpriseApiClient = {
     }),
   logout: () => apiRequest<void>('/api/auth/logout', { method: 'POST' }),
   requestMagicLink: (email) =>
-    apiRequest<{ sent: boolean; message?: string }>('/api/auth/magic-link', {
+    apiRequest<{ sent: boolean; message?: string }>('/api/auth/magic-link/request', {
       method: 'POST',
       body: { email },
     }),
@@ -197,94 +197,131 @@ export const enterpriseApi: EnterpriseApiClient = {
     }),
 
   createOrganization: (input) =>
-    apiRequest<OrganizationRecord>('/api/orgs', { method: 'POST', body: input }),
-  listOrganizations: () => apiRequest<OrganizationRecord[]>('/api/orgs'),
+    apiRequest<{ organization: OrganizationRecord }>('/api/orgs', {
+      method: 'POST',
+      body: input,
+    }).then((res) => res.organization),
+  listOrganizations: () =>
+    apiRequest<{ organizations: OrganizationRecord[] }>('/api/orgs').then(
+      (res) => res.organizations
+    ),
   createSite: (input) =>
-    apiRequest<SiteRecord>('/api/sites', { method: 'POST', body: input }),
+    apiRequest<{ site: SiteRecord }>('/api/sites', { method: 'POST', body: input }).then(
+      (res) => res.site
+    ),
   listSites: (orgId) =>
-    apiRequest<SiteRecord[]>(`/api/sites?orgId=${encodeURIComponent(orgId)}`),
+    apiRequest<{ sites: SiteRecord[] }>(`/api/sites?orgId=${encodeURIComponent(orgId)}`).then(
+      (res) => res.sites
+    ),
   mintShiftQr: (siteId, shiftLabel) =>
     apiRequest<ShiftQrMintResult>(`/api/sites/${encodeURIComponent(siteId)}/shift-qr`, {
       method: 'POST',
       body: { shiftLabel },
     }),
-  rotateShiftQr: (siteId, shiftLabel) =>
-    apiRequest<ShiftQrMintResult>(`/api/sites/${encodeURIComponent(siteId)}/shift-qr/rotate`, {
+  rotateShiftQr: async (siteId, shiftLabel) => {
+    await apiRequest<{ site: SiteRecord; revokedSessions: number }>(
+      `/api/sites/${encodeURIComponent(siteId)}/shift-qr/rotate`,
+      { method: 'POST', body: {} }
+    );
+    return apiRequest<ShiftQrMintResult>(`/api/sites/${encodeURIComponent(siteId)}/shift-qr`, {
       method: 'POST',
       body: { shiftLabel },
-    }),
+    });
+  },
 
   listUsers: (orgId) =>
-    apiRequest<UserWithMembership[]>(`/api/users?orgId=${encodeURIComponent(orgId)}`),
+    apiRequest<{ members: UserWithMembership[] }>(
+      `/api/users?orgId=${encodeURIComponent(orgId)}`
+    ).then((res) => res.members),
   inviteUser: (orgId, input) =>
     apiRequest<UserWithMembership>('/api/users/invite', {
       method: 'POST',
       body: { ...input, orgId },
     }),
-  updateUserRole: (orgId, membershipId, role) =>
-    apiRequest<MembershipRecord>(`/api/users/${encodeURIComponent(membershipId)}/role`, {
-      method: 'PATCH',
-      body: { orgId, role },
-    }),
+  updateUserRole: (orgId, userId, role) =>
+    apiRequest<{ membership: MembershipRecord }>(
+      `/api/users/${encodeURIComponent(userId)}/role`,
+      {
+        method: 'PATCH',
+        body: { orgId, role },
+      }
+    ).then((res) => res.membership),
 
   listAllowlist: (siteId) =>
-    apiRequest<WorkerAllowlistRecord[]>(`/api/allowlist?siteId=${encodeURIComponent(siteId)}`),
+    apiRequest<{ entries: WorkerAllowlistRecord[] }>(
+      `/api/allowlist?siteId=${encodeURIComponent(siteId)}`
+    ).then((res) => res.entries),
   addAllowlistWorker: (input) =>
-    apiRequest<WorkerAllowlistRecord>('/api/allowlist', { method: 'POST', body: input }),
-  revokeAllowlistWorker: (id) =>
-    apiRequest<WorkerAllowlistRecord>(`/api/allowlist/${encodeURIComponent(id)}/revoke`, {
+    apiRequest<{ entry: WorkerAllowlistRecord }>('/api/allowlist', {
       method: 'POST',
-    }),
+      body: input,
+    }).then((res) => res.entry),
+  revokeAllowlistWorker: (id) =>
+    apiRequest<{ entry: WorkerAllowlistRecord }>(
+      `/api/allowlist/${encodeURIComponent(id)}/revoke`,
+      { method: 'POST' }
+    ).then((res) => res.entry),
 
   listKiosks: (siteId) =>
-    apiRequest<KioskDeviceRecord[]>(`/api/kiosks?siteId=${encodeURIComponent(siteId)}`),
+    apiRequest<{ kiosks: KioskDeviceRecord[] }>(
+      `/api/kiosks?siteId=${encodeURIComponent(siteId)}`
+    ).then((res) => res.kiosks),
   createKiosk: (siteId, label) =>
     apiRequest<{ kiosk: KioskDeviceRecord; deviceToken?: string }>('/api/kiosks', {
       method: 'POST',
       body: { siteId, label },
     }),
   revokeKiosk: (id) =>
-    apiRequest<KioskDeviceRecord>(`/api/kiosks/${encodeURIComponent(id)}/revoke`, {
+    apiRequest<{ kiosk: KioskDeviceRecord }>(`/api/kiosks/${encodeURIComponent(id)}/revoke`, {
       method: 'POST',
-    }),
+    }).then((res) => res.kiosk),
 
   listSops: (siteId) =>
-    apiRequest<SopRecord[]>(
+    apiRequest<{ sops: SopRecord[] }>(
       siteId ? `/api/sops?siteId=${encodeURIComponent(siteId)}` : '/api/sops'
-    ),
+    ).then((res) => res.sops),
   createSop: (input) =>
-    apiRequest<SopRecord>('/api/sops', { method: 'POST', body: input }),
+    apiRequest<{ sop: SopRecord }>('/api/sops', { method: 'POST', body: input }).then(
+      (res) => res.sop
+    ),
   uploadSopsBulk: (content, format, siteId) =>
-    apiRequest<SopRecord[]>('/api/sops/import', {
+    apiRequest<{ sops?: SopRecord[]; imported?: SopRecord[] }>('/api/sops/import', {
       method: 'POST',
       body: { content, format, siteId: siteId ?? null },
-    }),
+    }).then((res) => res.sops ?? res.imported ?? []),
 
   listWebhooks: (siteId) =>
-    apiRequest<WebhookEndpointRecord[]>(
+    apiRequest<{ webhooks: WebhookEndpointRecord[] }>(
       siteId ? `/api/webhooks?siteId=${encodeURIComponent(siteId)}` : '/api/webhooks'
-    ),
+    ).then((res) => res.webhooks),
   createWebhook: (input) =>
-    apiRequest<WebhookEndpointRecord>('/api/webhooks', { method: 'POST', body: input }),
-  testWebhook: (id) =>
-    apiRequest<WebhookTestResult>(`/api/webhooks/${encodeURIComponent(id)}/test`, {
+    apiRequest<{ webhook: WebhookEndpointRecord }>('/api/webhooks', {
       method: 'POST',
-    }),
+      body: input,
+    }).then((res) => res.webhook),
+  testWebhook: (id) =>
+    apiRequest<{ result: WebhookTestResult }>(
+      `/api/webhooks/${encodeURIComponent(id)}/test`,
+      { method: 'POST' }
+    ).then((res) => res.result),
   toggleWebhook: (id, active) =>
-    apiRequest<WebhookEndpointRecord>(`/api/webhooks/${encodeURIComponent(id)}`, {
+    apiRequest<{ webhook: WebhookEndpointRecord }>(`/api/webhooks/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: { active },
-    }),
+    }).then((res) => res.webhook),
 
   listIncidents: (siteId) =>
-    apiRequest<IncidentRecordDto[]>(
+    apiRequest<{ incidents: IncidentRecordDto[] }>(
       siteId ? `/api/incidents?siteId=${encodeURIComponent(siteId)}` : '/api/incidents'
-    ),
+    ).then((res) => res.incidents),
   createIncident: (input) =>
-    apiRequest<IncidentRecordDto>('/api/incidents', { method: 'POST', body: input }),
+    apiRequest<{ incident: IncidentRecordDto }>('/api/incidents', {
+      method: 'POST',
+      body: input,
+    }).then((res) => res.incident),
   updateIncidentStatus: (id, status) =>
-    apiRequest<IncidentRecordDto>(`/api/incidents/${encodeURIComponent(id)}/status`, {
-      method: 'PATCH',
-      body: { status },
-    }),
+    apiRequest<{ incident: IncidentRecordDto }>(
+      `/api/incidents/${encodeURIComponent(id)}/status`,
+      { method: 'PATCH', body: { status } }
+    ).then((res) => res.incident),
 };

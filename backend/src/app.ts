@@ -14,6 +14,7 @@ import express, { type Express, type NextFunction, type Response } from 'express
 import helmet from 'helmet';
 import {
     apiRateLimiter,
+    authRateLimiter,
     correlationId,
     globalErrorHandler,
     logger as defaultLogger,
@@ -149,6 +150,7 @@ export function createApp(options: ExtendedCreateAppOptions = {}): Express {
     if (enableRateLimit) {
         app.use('/api/analyze', apiRateLimiter);
         app.use('/api/chat', apiRateLimiter);
+        app.use('/api/auth', authRateLimiter);
     }
 
     // ─── Health Check (FR-600) ──────────────────────────────────────────────

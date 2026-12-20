@@ -31,6 +31,7 @@ export const logger = pino({
             'req.body.description',
             'req.body.location',
             '*.image',
+            '*.description',
             '*.audio',
             '*.location',
             '*.inlineData',
@@ -111,6 +112,22 @@ export const apiRateLimiter = rateLimit({
     handler: (_req, res) => {
         res.status(429).json({
             error: 'Too many requests. Please wait a moment and try again.',
+        });
+    },
+});
+
+// Tighter per-IP cap on authentication endpoints to blunt password, OTP, and 4-digit PIN brute force.
+export const authRateLimiter = rateLimit({
+    windowMs: 60 * 1000, // 1 minute window
+    max: Number.parseInt(process.env.AUTH_RATE_LIMIT_MAX || '20', 10),
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        error: 'Too many authentication attempts. Please wait a minute and try again.',
+    },
+    handler: (_req, res) => {
+        res.status(429).json({
+            error: 'Too many authentication attempts. Please wait a minute and try again.',
         });
     },
 });

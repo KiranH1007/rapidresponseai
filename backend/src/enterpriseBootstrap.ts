@@ -162,10 +162,16 @@ export function createEnterpriseBootstrap(
     const resolveActor = buildActorResolver(repo, cookieName);
 
     const sopService = createSopService();
+    const webhookEncryptionKey = resolveRuntimeSecret(
+        options.webhookEncryptionKey ?? process.env.WEBHOOK_ENCRYPTION_KEY,
+        'WEBHOOK_ENCRYPTION_KEY',
+        isProd,
+        logger
+    );
     const webhookDeliveryMode = options.webhookDeliveryMode
         ?? (process.env.WEBHOOK_DELIVERY_MODE === 'http' ? 'http' : 'console');
     const webhookService = createWebhookService({
-        encryptionKey: options.webhookEncryptionKey ?? process.env.WEBHOOK_ENCRYPTION_KEY,
+        encryptionKey: webhookEncryptionKey,
         deliveryMode: webhookDeliveryMode,
         timeoutMs: Number(process.env.WEBHOOK_TIMEOUT_MS || 5000),
         allowPrivateUrls: process.env.WEBHOOK_ALLOW_PRIVATE_URLS === 'true',

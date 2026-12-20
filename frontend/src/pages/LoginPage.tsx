@@ -88,8 +88,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       }
 
       if (mode === 'signup') {
-        if (!email.trim() || password.length < 8) {
-          setError('Use a valid email and a password of at least 8 characters.');
+        if (!email.trim() || password.length < 10) {
+          setError('Use a valid email and a password of at least 10 characters.');
           return;
         }
         const session = await api.signup({
