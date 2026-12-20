@@ -35,12 +35,12 @@ We take security seriously. If you discover a vulnerability, please report it re
 
 ### Scope
 
-The following are in scope:
-- API endpoints (`/api/analyze`, `/api/chat`, `/api/health`)
-- Frontend application
-- Docker container configuration
+The following are in scope (see [`docs/SECURITY_ARCHITECTURE.md`](./docs/SECURITY_ARCHITECTURE.md) for technical controls):
+- API endpoints (`/api/health`, `/api/analyze`, `/api/chat`, `/api/auth/*`, `/api/orgs/*`, `/api/sites/*`, `/api/users/*`, `/api/kiosks/*`, `/api/allowlist/*`, `/api/incidents/*`, `/api/sops/*`, `/api/webhooks/*`)
+- Frontend application (including BYOD intake gates and offline life-safety links)
+- Docker container and Compose configuration
 - Dependency vulnerabilities
-- Data exposure risks (API keys, PII)
+- Data exposure risks (API keys, PII, webhook URLs/signing secrets, cross-tenant `org_id` leaks)
 
 ### Out of Scope
 

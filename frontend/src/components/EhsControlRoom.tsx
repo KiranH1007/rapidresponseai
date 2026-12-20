@@ -1,9 +1,9 @@
 /**
  * EHS Control Room Console (Site Safety Officer View)
  *
- * Displays live safety-eval & unit-economics telemetry alongside the active
- * shift incident queue, grounded SOP citations, dispatch status controls, and
- * 1-click audit report exports for Apex Plant B — Bengaluru.
+ * Displays computed safety/latency/cost telemetry alongside the active shift
+ * incident queue (persistent DB or live session), grounded SOP citations,
+ * dispatch status controls, and 1-click audit report exports.
  */
 import React from 'react';
 import type { IncidentRecord } from '../types';
@@ -12,10 +12,23 @@ import { AlertTriangleIcon } from './icons/AlertTriangleIcon';
 import { ClipboardCheckIcon } from './icons/ClipboardCheckIcon';
 import { SirenIcon } from './icons/SirenIcon';
 
-interface EhsControlRoomProps {
-  incidents: IncidentRecord[];
+/** Incident record enriched with optional server-side cost and persistence metadata. */
+export type ControlRoomIncident = IncidentRecord & {
+  costUsd?: number | null;
+};
+
+export interface EhsControlRoomProps {
+  incidents: ControlRoomIncident[];
   onUpdateStatus: (id: string, status: IncidentRecord['status']) => void;
   onNewFieldReport: () => void;
+  /** Optional explicit per-incident cost lookup in USD keyed by incident ID. */
+  incidentCostsUsd?: Record<string, number>;
+  /** Optional single-record or fallback cost telemetry value in USD. */
+  costUsd?: number;
+  /** Marks whether records are persisted in the enterprise PostgreSQL ledger. */
+  isPersistent?: boolean;
+  /** Optional active site label shown in the control room eyebrow. */
+  siteLabel?: string;
 }
 
 const severityBadgeStyles: Record<IncidentRecord['result']['severity'], string> = {
@@ -45,24 +58,66 @@ export const EhsControlRoom: React.FC<EhsControlRoomProps> = ({
   incidents,
   onUpdateStatus,
   onNewFieldReport,
+  incidentCostsUsd,
+  costUsd,
+  isPersistent,
+  siteLabel,
 }) => {
   const openCount = incidents.filter((item) => item.status !== 'Resolved').length;
   const measuredLatencies = incidents
     .map((item) => item.result.latencyMs)
-    .filter((ms): ms is number => typeof ms === 'number' && ms > 0);
-  const latestLatencyText =
-    measuredLatencies.length > 0 ? `${measuredLatencies[0]} ms` : '< 2,500 ms';
+    .filter((ms): ms is number => typeof ms === 'number' && Number.isFinite(ms) && ms > 0);
+  // Compute average triage latency directly from observed incidents; avoid hardcoded fake targets.
+  const avgLatencyText =
+    measuredLatencies.length > 0
+      ? `${Math.round(
+          measuredLatencies.reduce((sum, ms) => sum + ms, 0) / measuredLatencies.length
+        )} ms`
+      : '—';
+
+  const measuredCosts: number[] = incidents
+    .map((item) => {
+      if (typeof item.costUsd === 'number' && Number.isFinite(item.costUsd) && item.costUsd >= 0) {
+        return item.costUsd;
+      }
+      const mapped = incidentCostsUsd?.[item.id];
+      if (typeof mapped === 'number' && Number.isFinite(mapped) && mapped >= 0) {
+        return mapped;
+      }
+      return null;
+    })
+    .filter((val): val is number => val !== null);
+
+  if (measuredCosts.length === 0 && typeof costUsd === 'number' && Number.isFinite(costUsd) && costUsd >= 0) {
+    measuredCosts.push(costUsd);
+  }
+
+  const avgCostText =
+    measuredCosts.length > 0
+      ? `$${(measuredCosts.reduce((sum, val) => sum + val, 0) / measuredCosts.length).toFixed(4)} / triage`
+      : '—';
 
   return (
     <div className="p-4 sm:p-6 space-y-5 animate-fade-in">
       {/* Control Room Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-700/80 pb-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
             <span className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
-              Apex Plant B · Bengaluru · Shift A
+              {siteLabel || 'Active Site Operations'}
             </span>
+            {typeof isPersistent === 'boolean' && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
+                  isPersistent
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                    : 'bg-slate-800 text-slate-300 border-slate-600'
+                }`}
+              >
+                {isPersistent ? 'Persistent DB' : 'Session Ledger'}
+              </span>
+            )}
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-white mt-0.5">
             EHS Control Room
@@ -77,7 +132,7 @@ export const EhsControlRoom: React.FC<EhsControlRoomProps> = ({
         </button>
       </div>
 
-      {/* Live Safety Eval & Unit-Economics Telemetry Strip */}
+      {/* Live Safety Eval & Computed Telemetry Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-label="Safety and cost telemetry">
         <div className="rounded-lg bg-slate-900/60 border border-slate-700 p-3">
           <p className="text-[11px] uppercase tracking-wide text-slate-400">Critical Recall Gate</p>
@@ -85,14 +140,22 @@ export const EhsControlRoom: React.FC<EhsControlRoomProps> = ({
           <p className="text-[11px] text-slate-400">Deterministic + Golden Evals</p>
         </div>
         <div className="rounded-lg bg-slate-900/60 border border-slate-700 p-3">
-          <p className="text-[11px] uppercase tracking-wide text-slate-400">Latest Triage Latency</p>
-          <p className="text-lg font-bold text-cyan-300 mt-0.5">{latestLatencyText}</p>
-          <p className="text-[11px] text-slate-400">8s hard timeout guard</p>
+          <p className="text-[11px] uppercase tracking-wide text-slate-400">Avg Triage Latency</p>
+          <p className="text-lg font-bold text-cyan-300 mt-0.5">{avgLatencyText}</p>
+          <p className="text-[11px] text-slate-400">
+            {measuredLatencies.length > 0
+              ? `Measured across ${measuredLatencies.length} log${measuredLatencies.length === 1 ? '' : 's'}`
+              : 'No latency telemetry yet'}
+          </p>
         </div>
         <div className="rounded-lg bg-slate-900/60 border border-slate-700 p-3">
-          <p className="text-[11px] uppercase tracking-wide text-slate-400">AI Unit Economics</p>
-          <p className="text-lg font-bold text-slate-100 mt-0.5">&lt; $0.001 / triage</p>
-          <p className="text-[11px] text-slate-400">Hybrid $0 Web Speech + Flash</p>
+          <p className="text-[11px] uppercase tracking-wide text-slate-400">Avg AI Unit Cost</p>
+          <p className="text-lg font-bold text-slate-100 mt-0.5">{avgCostText}</p>
+          <p className="text-[11px] text-slate-400">
+            {measuredCosts.length > 0
+              ? `Computed from ${measuredCosts.length} record${measuredCosts.length === 1 ? '' : 's'}`
+              : 'No cost telemetry yet'}
+          </p>
         </div>
         <div className="rounded-lg bg-slate-900/60 border border-slate-700 p-3">
           <p className="text-[11px] uppercase tracking-wide text-slate-400">Active Shift Queue</p>
@@ -106,6 +169,16 @@ export const EhsControlRoom: React.FC<EhsControlRoomProps> = ({
         <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
           Live Shift Incidents &amp; Near-Miss Ledger
         </h3>
+        {incidents.length === 0 && (
+          <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/40 p-8 text-center space-y-2">
+            <p className="text-sm font-semibold text-slate-200">
+              No incidents logged for this shift yet.
+            </p>
+            <p className="text-xs text-slate-400">
+              Verified frontline submissions and near-miss logs will appear here in real time.
+            </p>
+          </div>
+        )}
         {incidents.map((incident) => {
           const { result } = incident;
           const isNearMiss = result.reportMode === 'near_miss';

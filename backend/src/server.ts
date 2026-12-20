@@ -7,6 +7,7 @@
 
 import dotenv from 'dotenv';
 import { createApp } from './app.js';
+import { createEnterpriseBootstrap } from './enterpriseBootstrap.js';
 import { logger } from './middleware/index.js';
 import { createAIService } from './services/aiService.js';
 import type { AIProvider } from './types/triage.js';
@@ -25,18 +26,20 @@ try {
     // Server still starts so deterministic safety fallback & /api/health stay available
 }
 
-const app = createApp({ aiService, logger });
+const enterprise = createEnterpriseBootstrap({ logger });
+const app = createApp({ aiService, logger, enterprise: enterprise.hooks });
 
 const server = app.listen(port, () => {
     logger.info({
         port,
         nodeEnv: process.env.NODE_ENV || 'development',
         aiProvider: aiService?.name || 'not initialized',
+        persistenceMode: enterprise.persistenceMode,
     }, `🚀 Rapid Response AI server running on http://localhost:${port}`);
 });
 
 /**
- * Gracefully drains active HTTP connections on termination signals.
+ * Gracefully drains active HTTP connections and database pools on termination signals.
  *
  * Args:
  *     signal (string): OS signal received (e.g., SIGTERM, SIGINT).
@@ -44,7 +47,9 @@ const server = app.listen(port, () => {
 function shutdown(signal: string): void {
     logger.info({ signal }, 'Shutting down server gracefully');
     server.close(() => {
-        process.exit(0);
+        void enterprise.close().finally(() => {
+            process.exit(0);
+        });
     });
 }
 

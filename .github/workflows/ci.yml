@@ -6,6 +6,13 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,16 +25,17 @@ jobs:
     - name: Checkout Repository
       uses: actions/checkout@v4
 
-    - name: Setup Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ matrix.node-version }}
-
     - name: Setup pnpm
       uses: pnpm/action-setup@v3
       with:
         version: 9
         run_install: false
+
+    - name: Setup Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'pnpm'
 
     - name: Install dependencies
       run: pnpm install --frozen-lockfile
@@ -36,7 +44,149 @@ jobs:
       run: pnpm run typecheck
 
     - name: Run unit and integration tests
+      env:
+        NODE_ENV: test
+        OTP_PROVIDER: console
+        EMAIL_PROVIDER: console
       run: pnpm run test:coverage
+
+    - name: Validate SQL migrations (when present)
+      run: |
+        node -e '
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const dir = "backend/src/db/migrations";
+          if (!fs.existsSync(dir)) {
+            console.log("No migrations directory found yet — skipping SQL check.");
+            process.exit(0);
+          }
+          const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+          if (files.length === 0) {
+            console.log("Migrations directory is empty — skipping SQL check.");
+            process.exit(0);
+          }
+          const ddlPattern = /\b(CREATE|ALTER|DROP|INSERT|COMMENT)\b/i;
+          const secretPattern = /\bpassword\s*=\s*\x27[^\x27]+\x27/i;
+          let failed = false;
+          for (const file of files) {
+            const full = path.join(dir, file);
+            const raw = fs.readFileSync(full, "utf8");
+            const content = raw.replace(/--.*$/gm, "").trim();
+            if (!content) {
+              console.error(`FAIL ${file}: empty migration file`);
+              failed = true;
+              continue;
+            }
+            if (!ddlPattern.test(content)) {
+              console.error(`FAIL ${file}: missing expected SQL DDL keyword`);
+              failed = true;
+            }
+            if (!content.endsWith(";")) {
+              console.error(`FAIL ${file}: missing trailing semicolon`);
+              failed = true;
+            }
+            const opens = (content.match(/\(/g) || []).length;
+            const closes = (content.match(/\)/g) || []).length;
+            if (opens !== closes) {
+              console.error(`FAIL ${file}: unbalanced parentheses (${opens} vs ${closes})`);
+              failed = true;
+            }
+            if (secretPattern.test(content)) {
+              console.error(`FAIL ${file}: potential hardcoded password literal`);
+              failed = true;
+            }
+            console.log(`OK   ${file} (${content.length} chars)`);
+          }
+          if (failed) process.exit(1);
+        '
 
     - name: Build production bundle
       run: pnpm run build
+
+  docker-verify:
+    runs-on: ubuntu-latest
+    env:
+      DOCKER_BUILDKIT: "1"
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Validate docker-compose.yml syntax
+      run: docker compose config --quiet
+
+    - name: Build production container image
+      run: docker build --target production -t rapidresponseai:ci .
+
+    - name: Verify non-root user, secrets hygiene, and package.json sync
+      run: |
+        USER_VAL=$(docker inspect --format '{{.Config.User}}' rapidresponseai:ci)
+        echo "Container Config.User='$USER_VAL'"
+        if [ -z "$USER_VAL" ] || [ "$USER_VAL" = "root" ] || [ "$USER_VAL" = "0" ] || [[ "$USER_VAL" == 0:* ]]; then
+          echo "ERROR: Container must run as a non-root user"
+          exit 1
+        fi
+
+        # Confirm no .env secrets or devDependencies leaked into the runtime stage
+        docker run --rm --entrypoint sh rapidresponseai:ci -c '
+          if ls /app/.env* >/dev/null 2>&1; then
+            echo "ERROR: .env file found inside runtime image"
+            exit 1
+          fi
+          for dev_pkg in typescript vitest vite; do
+            if [ -d "/app/node_modules/$dev_pkg" ]; then
+              echo "ERROR: devDependency $dev_pkg leaked into runtime image"
+              exit 1
+            fi
+          done
+        '
+
+        # Verify /app/package.json version matches repo package.json
+        HOST_VER=$(node -p "require('./package.json').version")
+        IMG_VER=$(docker run --rm --entrypoint node rapidresponseai:ci -p "require('/app/package.json').version")
+        echo "Repo version=$HOST_VER | Image version=$IMG_VER"
+        if [ "$HOST_VER" != "$IMG_VER" ]; then
+          echo "ERROR: package.json version mismatch between repo and image"
+          exit 1
+        fi
+
+        # Smoke test hardened read-only non-root container with zero paid API keys
+        docker run -d --rm --name rr-ci \
+          --read-only --tmpfs /tmp:noexec,nosuid,size=16m \
+          --cap-drop ALL --security-opt no-new-privileges:true \
+          -e NODE_ENV=production \
+          -e PORT=8080 \
+          -e OTP_PROVIDER=console \
+          -e EMAIL_PROVIDER=console \
+          -p 127.0.0.1:8080:8080 \
+          rapidresponseai:ci
+
+        trap 'docker rm -f rr-ci >/dev/null 2>&1 || true' EXIT
+
+        HEALTH_JSON=""
+        for i in $(seq 1 15); do
+          if HEALTH_JSON=$(curl -sf http://127.0.0.1:8080/api/health); then
+            break
+          fi
+          sleep 1
+        done
+
+        if [ -z "$HEALTH_JSON" ]; then
+          echo "ERROR: /api/health did not respond within 15s"
+          docker logs rr-ci
+          exit 1
+        fi
+
+        echo "Health payload: $HEALTH_JSON"
+        echo "$HEALTH_JSON" | node -e '
+          const data = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+          const expected = process.argv[1];
+          if (data.version !== expected) {
+            console.error(`ERROR: /api/health version ${data.version} != ${expected}`);
+            process.exit(1);
+          }
+        ' "$HOST_VER"
+
+        # Confirm built SPA static asset index.html is served
+        curl -sf http://127.0.0.1:8080/ | grep -qi "<!doctype html>"
+        echo "Container smoke test passed."

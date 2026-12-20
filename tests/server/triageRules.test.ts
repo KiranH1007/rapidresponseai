@@ -109,6 +109,29 @@ describe('triageRules', () => {
             expect(result.actionList.length).toBeGreaterThan(0);
             expect(result.doNotDo.length).toBeGreaterThan(0);
         });
+
+        it('matches Hinglish and Hindi Devanagari fallback hazards across scripts', () => {
+            const badbu = buildDeterministicFallback({
+                description: 'Ajeeb si badbu aa rahi hai bay 2 mein',
+                location: indiaLocation,
+            });
+            expect(badbu.severity).toBe('Critical');
+            expect(badbu.hazardCategory).toBe('Chemical_Hazmat');
+            expect(badbu.resourceType).toBe('Fire_Rescue');
+
+            const fireHindi = buildDeterministicFallback({
+                description: 'गोदाम में आग और धुआं दिख रहा है',
+                location: indiaLocation,
+            });
+            expect(fireHindi.severity).toBe('Critical');
+            expect(fireHindi.hazardCategory).toBe('Thermal_Fire');
+
+            const hindiForward = buildDeterministicFallback({
+                description: 'सब लोग आगे बढ़ें',
+                location: indiaLocation,
+            });
+            expect(hindiForward.hazardCategory).toBe('General');
+        });
     });
 
     describe('applyDeterministicEscalation', () => {

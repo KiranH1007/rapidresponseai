@@ -12,6 +12,7 @@ import { EmergencyForm, type EmergencySubmitOptions } from './components/Emergen
 import { AnalysisDisplay } from './components/AnalysisDisplay';
 import { EhsControlRoom } from './components/EhsControlRoom';
 import { ProjectInfo } from './components/ProjectInfo';
+import { EnterpriseShell } from './pages/EnterpriseShell';
 import { startAnalysisChat } from './services/geminiService';
 import type { AnalysisResult, Location, ChatMessage, IncidentRecord } from './types';
 
@@ -88,6 +89,7 @@ const App: React.FC = () => {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [activeIncidentId, setActiveIncidentId] = useState<string | null>(null);
   const [incidents, setIncidents] = useState<IncidentRecord[]>(SEEDED_SHIFT_INCIDENTS);
+  const [enterpriseMode, setEnterpriseMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chatSession, setChatSession] = useState<Chat | null>(null);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
@@ -266,12 +268,38 @@ const App: React.FC = () => {
     return <EmergencyForm onSubmit={handleFormSubmit} />;
   };
 
+  if (enterpriseMode) {
+    return (
+      <div className="min-h-screen bg-slate-950 font-sans text-slate-100">
+        <div className="bg-slate-900 border-b border-slate-800 px-4 py-1.5 flex items-center justify-between text-xs text-slate-300">
+          <span>Enterprise Multi-Tenant Mode</span>
+          <button
+            type="button"
+            onClick={() => setEnterpriseMode(false)}
+            className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 hover:text-white transition-colors"
+          >
+            Back to Field Kiosk
+          </button>
+        </div>
+        <EnterpriseShell
+          incidents={incidents}
+          onUpdateIncidentStatus={handleUpdateIncidentStatus}
+          onWorkerIncidentSubmit={(description, image, location, options) => {
+            void handleFormSubmit(description, image, location, options);
+            setEnterpriseMode(false);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 font-sans text-slate-100">
       <Header
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         openIncidentCount={openIncidentCount}
+        onOpenEnterprise={() => setEnterpriseMode(true)}
         onToggleHelp={() => setShowHelp((prev) => !prev)}
       />
 

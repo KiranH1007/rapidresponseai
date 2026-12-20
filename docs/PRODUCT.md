@@ -1,16 +1,21 @@
 # Product Specification — Rapid Response AI
 
-> **Related:** [Docs Hub](./README.md) · [Architecture](./ARCHITECTURE.md) · [Roadmap](./ROADMAP.md) · [Safety Rules](../AGENTS.md#4-safety-first-ai-engineering-rules-non-negotiable)
+> **Related:** [Docs Hub](./README.md) · [Architecture](./ARCHITECTURE.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Roadmap](./ROADMAP.md) · [Safety Rules](../AGENTS.md#4-safety-first-ai-engineering-rules-non-negotiable)
 
-## 1. Product Positioning & Market Wedge
+> **Safety Boundary:** Informational first-response triage and EHS incident-routing middleware — **not** a medical device, diagnostic tool, medication prescriber, or replacement for statutory emergency dispatch (`112`, `911`, `999`, `000`, `108`).
 
-**Rapid Response AI** is a **global, multilingual AI emergency triage and incident-response middleware** built for workplaces, industrial sites, and commercial facilities.
+---
 
-- **Target Buyer & Wedge (B2B SaaS + Responder Console):** Environment, Health & Safety (EHS) teams, plant safety officers, and facility medical desks across global operations.
-- **Why General-Purpose AI Fails Here:** Out-of-the-box conversational AI systems lack deterministic emergency escalation (`112`, `911`, `999`, `108`, and site medics), noisy-environment multilingual panic triage, site-specific SOP grounding, bounded `< 5s` offline fallbacks, and audit-ready incident logs.
-- **Defensible Moat:** Multilingual voice triage accuracy, deterministic safety rules, and closed-loop *incident → triage → responder outcome* calibration data.
+## 1. Product Hypothesis & Positioning
 
-> **Non-Negotiable Boundary:** This product is **not** a regulated medical device, clinical diagnostic tool, medication prescriber, or replacement for statutory emergency services (`112` / `911` / `999` / `108`). Life-threatening inputs or `Critical` severity must always escalate deterministically.
+**Rapid Response AI** is a voice-first, multilingual (`en-IN`, `hi-IN`, `Hinglish`) emergency & near-miss triage middleware for mid-market industrial and manufacturing sites (200–2,000 workers, high contractor turnover).
+
+- **Hypothesis:** Giving frontline workers a low-friction BYOD intake tool backed by deterministic safety escalation and site-SOP grounding cuts incident-to-structured-EHS-brief time from ~10–15 min to **< 60 sec** (with `< 5s` P95 triage latency) and increases near-miss logging by **>= 2x** during a 90-day plant pilot.
+- **Core Differentiators:**
+  1. **Real-Time Acute Layer (`T+0` to `T+5s`):** Deterministic critical overrides, low-confidence safety floors, timeout fallbacks, and verified nearby facility routing.
+  2. **BYOD Frontline Access (`$0` Hardware):** Workers use their own phones via Signed Rotating Shift QR + 4-digit PIN + GPS geofence or allowlisted Phone OTP (optional 1–2 shared bay tablets for no-phone zones only).
+  3. **Code-Mixed Vernacular Voice:** Hybrid Web Speech + 15s compressed audio fallback plus Hindi/Devanagari and Hinglish fallback lexicons.
+  4. **Middleware-First Integration:** Signed outbound webhooks (Slack, Teams, generic HTTP) and Markdown exports plug into existing EHS desks without ERP replacement.
 
 ---
 
@@ -18,9 +23,9 @@
 
 | Persona | Context | Core Need |
 |---|---|---|
-| **Frontline Worker / Bystander** | Witnessing a worksite injury, chemical/fire hazard, or collapse in noisy conditions | Zero-typing **multilingual voice/photo triage**, 3–5 imperative stabilization steps, "What NOT to Do" warnings, 1-tap emergency/site-medic call |
-| **Site EHS Officer / Plant Medic** | Managing multi-contractor shifts, compliance, and dispatch handoff | Pre-arrival structured severity brief, grounded nearest hospital route, automated EHS incident summary & audit log |
-| **Engineering / Safety Reviewer** | Maintaining triage safety, unit economics, and uptime | Deterministic escalation rules, strict Zod schemas, eval-gated prompt/model swaps, zero PII leakage |
+| **Frontline Worker / Contractor** | Injury, spill, arc flash, entrapment, or near-miss in noisy PPE zones | Zero-typing voice/photo intake, 3–5 imperative steps, "What NOT to Do" warnings, offline 1-tap `tel:` emergency escape hatch |
+| **Site EHS Officer / Shift Supervisor** | Multi-contractor shifts, compliance audits, dispatch handoff | Real-time triage queue, matched site SOP citation, dispatch/resolve lifecycle, webhook alerts, exportable incident briefs |
+| **Org Admin / Safety Reviewer** | Multi-site governance, access control, uptime & safety gates | Tenant-isolated RBAC, instant worker/kiosk revocation, rotating Shift QRs, eval-gated model swaps, zero PII leakage |
 
 ---
 
@@ -28,35 +33,54 @@
 
 | Domain | Capability | Status | Canonical Code |
 |---|---|---|---|
-| **Input Capture** | Free-text, hybrid multilingual voice (`en-IN` / `hi-IN` Web Speech + 15s compressed audio fallback for Hinglish), `Emergency` vs `Near-Miss` mode, 5 icon-coded EHS cards | ✅ Shipped | [`frontend/src/components/EmergencyForm.tsx`](../frontend/src/components/EmergencyForm.tsx) |
-| **Image & Geo** | JPEG/PNG/WebP (`<= 50 MB`), compressed audio (`<= 15s`), browser GPS, manual lat/lng & Plant B GPS | ✅ Shipped | [`backend/src/schemas/validation.ts`](../backend/src/schemas/validation.ts) |
-| **AI Triage** | 4-tier severity (`Critical`/`Severe`/`Moderate`/`Minor`), `hazardCategory`, transcript/language detection, summary, steps, `whatNotToDo`, `resourceType` | ✅ Shipped | [`backend/src/services/aiService.ts`](../backend/src/services/aiService.ts) |
-| **Safety Engine** | Deterministic critical EHS/medical escalation, low-confidence safety floor, grounded Apex Plant B SOP lookup, timeout fallback | ✅ Shipped | [`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts) |
-| **Geo Grounding** | Nearby hospitals, fire stations, and police from verified geospatial lookups (`5s` non-blocking cap) | ✅ Shipped | [`backend/src/app.ts`](../backend/src/app.ts) |
-| **Follow-Up Chat** | Contextual, location-aware Q&A with 1-tap clarifying question quick-reply chips | ✅ Shipped | [`frontend/src/components/FollowUpChat.tsx`](../frontend/src/components/FollowUpChat.tsx) |
-| **Security & Ops** | Helmet CSP, restricted CORS, `30 req/min/IP` rate limit, Pino PII redaction, `/api/health` | ✅ Shipped | [`backend/src/middleware/index.ts`](../backend/src/middleware/index.ts) |
-| **Confidence & Eval** | `confidence` badge + `clarifyingQuestions` chips, 1-click EHS Incident Report export, token/cost telemetry, Golden EHS safety eval suite | ✅ Shipped | [`frontend/src/components/AnalysisDisplay.tsx`](../frontend/src/components/AnalysisDisplay.tsx) |
-| **EHS Console & SOP** | Shift incident & near-miss ledger (`EHS Control Room`), live eval/cost KPI strip, deterministic Plant SOP matching; external webhook & vector RAG next | ✅ UI & SOP Shipped / 🗓️ Webhook Next | [`frontend/src/components/EhsControlRoom.tsx`](../frontend/src/components/EhsControlRoom.tsx) |
+| **Multimodal Intake** | Free-text, Web Speech (`en-IN`/`hi-IN`) + 15s audio fallback, JPEG/PNG/WebP (`<= 50 MB`), GPS/manual coords, `Emergency` vs `Near-Miss`, 5 EHS hazard cards | ✅ Shipped | [`frontend/src/components/EmergencyForm.tsx`](../frontend/src/components/EmergencyForm.tsx) |
+| **Safety Engine** | Deterministic critical overrides (EN + Hindi/Devanagari + Hinglish lexicons), low-confidence safety floor, near-miss policy, `8s`/`5s`/`8s` bounded fallbacks | ✅ Shipped | [`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts) |
+| **AI & Failover** | `AIProvider` port, `GeminiProvider` + `OpenAICompatibleProvider`, circuit-breaker `FailoverAIProvider`, strict Zod output validation | ✅ Shipped | [`backend/src/services/aiService.ts`](../backend/src/services/aiService.ts) |
+| **Enterprise DB & Auth** | PostgreSQL + Drizzle ORM schema/migration (12 tables), `scrypt` hashing, SHA-256 HTTP-only sessions, RBAC, Rotating Shift QR+PIN+geofence, Phone OTP allowlist + instant revoke, shared bay kiosks, append-only audit logs | ✅ Shipped (mem fallback when `DATABASE_URL` unset) | [`backend/src/db/`](../backend/src/db/), [`backend/src/auth/`](../backend/src/auth/) |
+| **SOPs & Webhooks** | Tenant-scoped SOP CRUD + bounded JSON/Markdown import; HMAC-SHA256 webhooks (`AES-256-GCM` URL encryption, SSRF guard, retry/timeout, Slack/Teams/Generic) | ✅ Shipped (DB store & `/api/analyze` hookup pending) | [`backend/src/services/sopService.ts`](../backend/src/services/sopService.ts), [`backend/src/services/webhookService.ts`](../backend/src/services/webhookService.ts) |
+| **Enterprise App-Only UI** | Offline `LifeSafetyBanner` (`tel:112/911/999/000`), `LoginPage`, `SetupWizardPage`, tabbed `AdminConsolePage`, BYOD `WorkerIntakePage`, `EnterpriseShell`, computed KPIs in `EhsControlRoom` | ✅ Built & accessible via Header **Enterprise** toggle | [`frontend/src/pages/`](../frontend/src/pages/) |
+| **Security & Observability** | Helmet CSP (`blob:`), restricted CORS, IP rate limits (`/api/analyze`, `/api/chat`, `/api/auth`), Pino PII redaction (`image`/`audio`/`description`/`location`/`password`/`pin`/`otp`/`phone`/`token`), dynamic `/api/health` version | ✅ Shipped | [`backend/src/middleware/index.ts`](../backend/src/middleware/index.ts), [`backend/src/app.ts`](../backend/src/app.ts) |
+| **Golden Eval Suite** | 58 golden cases (EN critical, Hinglish, Hindi/Devanagari, near-miss, low-confidence, minor non-over-escalation, malformed JSON, prompt-injection dosage rejection) | ✅ Shipped (`100%` critical recall) | [`tests/evals/`](../tests/evals/) |
 
 ---
 
-## 4. Explicit Non-Goals
+## 4. Explicit Non-Goals (V1)
 
-- **No Medical Diagnosis or Prescriptions:** Never prescribe medications, dosages, or clinical treatments.
-- **No Unbounded PII Persistence:** Incidents and scene photos are processed statelessly in-memory in v1; future B2B audit exports require explicit tenant opt-in and privacy-compliant retention controls.
-- **Zero Fabricated Facilities:** Nearby hospitals and responder stations must come strictly from verified geospatial lookups, never model memory.
-- **No Client-Side AI Keys:** All model API keys remain strictly server-side ([ADR-001](./ADRs/001-server-side-ai-proxy.md)).
+- **Not a regulated medical device:** Zero diagnoses, prescriptions, or medication dosages.
+- **Not replacing statutory dispatch (`112`/`911`/`999`/`000`/`108`):** Offline `tel:` links always remain reachable even when sessions fail or APIs are down.
+- **Not an open static QR system:** Unauthenticated public QRs are explicitly rejected to prevent alert spoofing and LLM budget drain.
+- **Not a full EHS compliance ERP:** No permit-to-work, CAPA lifecycle, or training LMS in V1 — webhook/export middleware only.
+- **Zero fabricated facilities or client-side AI keys:** Nearby facilities come solely from verified geospatial grounding; all provider keys stay server-side ([ADR-001](./ADRs/001-server-side-ai-proxy.md)).
+- **Kubernetes deferred:** Multi-stage non-root Cloud Run container (`Dockerfile`) is active; `infra/k8s/` stays deferred until enterprise VPC/multi-region SLAs trigger it.
 
 ---
 
-## 5. Service Level Objectives, Guardrails & Unit Economics
+## 5. AI Behavior Boundaries & Rejection Criteria
 
-| Metric | Target | Enforcement / Guardrail |
-|---|---|---|
-| **Triage Timeout Ceiling** | `< 5,000 ms` P95; `8,000 ms` hard AI cap | Deterministic fallback returns actionable guidance on timeout ([`backend/src/services/triageRules.ts`](../backend/src/services/triageRules.ts)) |
-| **Grounding Timeout Ceiling** | `5,000 ms` non-blocking cap | Triage succeeds with empty `nearbyResources` if geospatial lookup fails |
-| **Chat Timeout Ceiling** | `< 2,000 ms` initial response target; `8,000 ms` hard cap | Graceful retry prompt without losing chat history |
-| **Critical Escalation Recall** | `100%` on critical trauma, cardiac, electrical, chemical, and fire cases | Pre- and post-AI deterministic rule checks ([ADR-002](./ADRs/002-deterministic-safety-escalation.md)) |
-| **Schema & Confidence Guard** | `100%` Zod-validated API boundaries | Zod validation on all requests/AI JSON + safe escalation on low confidence |
-| **Unit Economics Target** | `< $0.01` AI COGS per triage (`> 85%` target SaaS margin) | Deterministic pre-screening + lightweight model routing + `estimateTokenCostUsd` telemetry |
-| **Test & Release Gate** | CI green (`typecheck`, `test:coverage`, `build`) + Eval Gate | Vitest + Supertest + RTL ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) |
+- **Critical Overrides (always `Critical` + localized dispatch):** Electrical arc/shock, heavy bleeding/crush/entrapment, toxic gas/chemical/confined-space fumes, scaffold fall/unconscious, active fire/black smoke, cardiac arrest/not breathing, active security threat — across English, Hindi/Devanagari, and Hinglish.
+- **Confidence & Mode Policy:** Low-confidence `Minor`/`Moderate` cases escalate to `Severe` with a human-escalation step and <= 2 clarifiers. High-confidence `Near-Miss` cases may downgrade `Severe` -> `Moderate`. Clear minor injuries stay `Minor`.
+- **Adversarial & Malformed Safety:** Prompt-injected dosage requests (`mg`, drug names, `prescribe`) are rejected; malformed JSON or upstream timeouts fall back cleanly to `buildDeterministicFallback()` with `isFallback: true`.
+- **HTTP `400` Rejection Criteria:** Empty input with no audio, description `< 10` chars with no audio, unsupported image/audio MIME types, oversized audio (`> 3,000,000` base64 chars), invalid lat/lng, or any unvalidated LLM output.
+
+---
+
+## 6. Success Metrics & Guardrails
+
+| Metric | Type | Baseline (Verified) | Pilot Target (90 Days) |
+|---|---|---|---|
+| **Critical Escalation Recall** | Safety Gate | `100%` (EN + Hindi/Hinglish golden evals) | `100%` |
+| **Multilingual / Code-Mixed Match** | Secondary | `>= 90%` (58-case golden suite) | `>= 90%` |
+| **Time-to-Structured-EHS-Brief** | Primary Value | `[NEED: pilot plant baseline]` | `< 60 sec` median |
+| **Near-Miss Reporting Volume** | Primary Adoption | `[NEED: pilot plant baseline]` | `>= 2x` baseline / 100 workers / mo |
+| **AI Unit Economics (COGS)** | Secondary | `$0.000435`/text triage (`1500 in / 350 out`) | `< $0.01`/triage incl. media |
+
+**Hard Guardrails:** `< 5,000 ms` P95 triage (`8s` AI / `5s` geo / `8s` chat caps) · `100%` Zod-validated outputs · `0` dosage/diagnosis claims · `0` fabricated facilities · `0` raw PII/media/GPS logged in Pino.
+
+---
+
+## 7. Rollout Stages & Rollback
+
+1. **Stage 0 — Hardening:** Close remaining wiring follow-ups (wire `EnterpriseShell`, DB-backed SOP/webhook stores, `POST /api/analyze` SOP/webhook invocation, SSO `state` persistence, DNS-resolution SSRF guard, and `orgName` input on signup).
+2. **Stage 1 — Shadow Pilot (1 plant, 1 shift, ~100 workers):** Side-by-side with radio/WhatsApp workflow. Gate: `< 5s` P95, `0` missed critical escalations, EHS audit sign-off.
+3. **Stage 2 — Active Plant Pilot (1–3 plants):** Full BYOD Shift QR+PIN/OTP intake + outbound webhook dispatch.
+4. **Rollback:** Statutory `tel:` emergency links stay active at all times; if API error/fallback rate exceeds `5%` over 15 min, disable AI path into deterministic-only mode (`aiService = null`) with zero downtime.

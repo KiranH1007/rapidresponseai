@@ -60,4 +60,41 @@ describe('EhsControlRoom', () => {
     await user.click(screen.getByRole('button', { name: /\+ new field intake/i }));
     expect(onNewFieldReport).toHaveBeenCalledTimes(1);
   });
+
+  it('renders clean empty state and dash KPIs when no telemetry exists', () => {
+    render(
+      <EhsControlRoom
+        incidents={[]}
+        onUpdateStatus={vi.fn()}
+        onNewFieldReport={vi.fn()}
+        isPersistent
+      />
+    );
+
+    expect(screen.getByText(/no incidents logged for this shift yet/i)).toBeInTheDocument();
+    expect(screen.getByText('Persistent DB')).toBeInTheDocument();
+    expect(screen.getAllByText('—')).toHaveLength(2);
+    expect(screen.queryByText(/< \$0\.001/i)).not.toBeInTheDocument();
+  });
+
+  it('computes average AI unit cost from incident telemetry', () => {
+    render(
+      <EhsControlRoom
+        incidents={[
+          { ...mockIncidents[0], costUsd: 0.0004 },
+          {
+            ...mockIncidents[0],
+            id: 'INC-302',
+            costUsd: 0.0008,
+            result: { ...mockIncidents[0].result, latencyMs: 1650 },
+          },
+        ]}
+        onUpdateStatus={vi.fn()}
+        onNewFieldReport={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('1500 ms')).toBeInTheDocument();
+    expect(screen.getByText('$0.0006 / triage')).toBeInTheDocument();
+  });
 });

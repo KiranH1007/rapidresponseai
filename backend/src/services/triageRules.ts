@@ -56,11 +56,39 @@ const EMERGENCY_NUMBER_REGIONS: EmergencyNumberRegion[] = [
 ];
 
 /**
+ * Builds a multilingual hazard regex supporting both Latin (English/Hinglish)
+ * and Devanagari (Hindi) scripts.
+ *
+ * Uses ASCII `\b` boundaries for Latin terms and Unicode letter/mark lookarounds
+ * for Devanagari because JavaScript's `\b` fails silently on Indic scripts
+ * (e.g., preventing bare `आग` from falsely matching `आगे`).
+ *
+ * Args:
+ *     englishAndHinglish (string): Regex alternation of English and Hinglish terms.
+ *     devanagari (string): Regex alternation of Hindi Devanagari terms.
+ *
+ * Returns:
+ *     RegExp: Compiled case-insensitive Unicode regex for hazard matching.
+ */
+function buildHazardPattern(englishAndHinglish: string, devanagari: string): RegExp {
+    return new RegExp(
+        `(?:\\b(?:${englishAndHinglish})\\b|(?<![\\p{L}\\p{M}])(?:${devanagari})(?![\\p{L}\\p{M}]))`,
+        'iu'
+    );
+}
+
+/**
  * Deterministic triage rule table ordered from highest to lowest hazard risk.
+ * Includes English, transliterated Hinglish, and Hindi (Devanagari) fallback
+ * lexicons so critical escalations fire even if the LLM times out or receives
+ * non-English shop-floor speech transcripts.
  */
 const TRIAGE_RULES: TriageRule[] = [
     {
-        pattern: /\b(electrocution|electric shock|high voltage|arc flash|downed wire|live wire|power line)\b/i,
+        pattern: buildHazardPattern(
+            'electrocution|electric shock|high voltage|arc flash|downed wire|live wire|power line|bijli|jhatka|current lag(?:a|i|ne)?|karant|shock lag(?:a|i|ne)?|nangi taar|taar toot(?:a|i|ne)?|short circuit|sparking?',
+            'बिजली|झटका|करंट|शॉर्ट सर्किट|खुला तार|टूटा तार|चिंगारी'
+        ),
         severity: 'Critical',
         resourceType: 'Fire_Rescue',
         hazardCategory: 'Electrical',
@@ -77,7 +105,10 @@ const TRIAGE_RULES: TriageRule[] = [
         ],
     },
     {
-        pattern: /\b(chemical|gas leak|toxic|acid|ammonia|fumes|hazmat|chemical spill)\b/i,
+        pattern: buildHazardPattern(
+            'chemical|gas leak|toxic|acid|ammonia|fumes|hazmat|chemical spill|badbu|gas risav|zehreeli|zeher|tezab|tezaab|chlorine|chemical gir(?:a|i)?|dawai leak',
+            'बदबू|दुर्गंध|गैस लीक|गैस रिसाव|ज़हरीली|जहरीली|ज़हर|जहर|तेज़ाब|तेजाब|रसायन|केमिकल|अमोनिया|क्लोरीन'
+        ),
         severity: 'Critical',
         resourceType: 'Fire_Rescue',
         hazardCategory: 'Chemical_Hazmat',
@@ -94,7 +125,10 @@ const TRIAGE_RULES: TriageRule[] = [
         ],
     },
     {
-        pattern: /\b(fire|smoke|burn|flame|explosion)\b/i,
+        pattern: buildHazardPattern(
+            'fire|smoke|burn|flame|explosion|aag|dhuan|dhua|jal rah(?:a|i)|jal gay(?:a|i)|dhamaka|blast|lapt(?:en|e)?|angara',
+            'आग|आगज़नी|धुआं|धुआँ|धमाका|विस्फोट|जल रहा|जल रही|जल गया|जल गई|जलने|लपट|लपटें'
+        ),
         severity: 'Critical',
         resourceType: 'Fire_Rescue',
         hazardCategory: 'Thermal_Fire',
@@ -112,7 +146,10 @@ const TRIAGE_RULES: TriageRule[] = [
         ],
     },
     {
-        pattern: /\b(crush|crushed|entrapment|trapped|amputation|severed|machinery|forklift|conveyor|confined space|scaffold|fell from height)\b/i,
+        pattern: buildHazardPattern(
+            'crush|crushed|entrapment|trapped|amputation|severed|machinery|forklift|conveyor|confined space|scaffold|fell from height|kuchal|kuchla|dab gay(?:a|i)|phans gay(?:a|i)|phas gay(?:a|i)|haath kat|ungli kat|machine mein|conveyor mein|unchai se gir(?:a|i)?|machan se gir(?:a|i)?|scaffold se gir(?:a|i)?|tank ke andar',
+            'कुचल|कुचला|दब गया|दब गई|फंस गया|फंस गई|फँस गया|फँस गई|मशीन में|हाथ कट|उंगली कट|पैर कट|ऊंचाई से गिर|ऊँचाई से गिर|मचान से गिर|मचान|फोर्कलिफ्ट|कन्वेयर|टैंक के अंदर|बंद जगह'
+        ),
         severity: 'Critical',
         resourceType: 'Ambulance',
         hazardCategory: 'Machinery_Crush',
@@ -129,7 +166,10 @@ const TRIAGE_RULES: TriageRule[] = [
         ],
     },
     {
-        pattern: /\b(cardiac|heart|unconscious|not breathing|no pulse|choking|stroke|bleeding|hemorrhage|crash|collision|highway|unresponsive|seizure)\b/i,
+        pattern: buildHazardPattern(
+            'cardiac|heart|unconscious|not breathing|no pulse|choking|stroke|bleeding|hemorrhage|crash|collision|highway|unresponsive|seizure|behosh|behoshi|hosh nahi|khoon|khun|saans nahi|sans nahi|saans ruk|saans lene mein takleef|dil ka daura|seene mein dard|chhati mein dard|dhadkan nahi|gala ghut|dum ghut|daura pad(?:a|i)?|mirgi|accident|takkar|sadak durghatna',
+            'बेहोश|बेहोशी|होश नहीं|खून|रक्तस्राव|सांस नहीं|साँस नहीं|सांस रुक|साँस रुक|सांस|साँस|दिल का दौरा|हार्ट अटैक|सीने में दर्द|छाती में दर्द|धड़कन नहीं|गला घुट|दम घुट|दौरा|मिर्गी|एक्सीडेंट|दुर्घटना|टक्कर'
+        ),
         severity: 'Critical',
         resourceType: 'Ambulance',
         hazardCategory: 'Medical_Cardiac',
@@ -147,7 +187,10 @@ const TRIAGE_RULES: TriageRule[] = [
         ],
     },
     {
-        pattern: /\b(assault|weapon|gun|knife|intruder|attack|threat|robbery|violence)\b/i,
+        pattern: buildHazardPattern(
+            'assault|weapon|gun|knife|intruder|attack|threat|robbery|violence|hamla|hathiyar|bandook|banduk|chaku|chaaku|ghuspaith|ghus gay(?:a|i)|dhamki|loot|marpeet|maarpeet|hinsa|golibari|goli chal(?:i|a)?|attacker',
+            'हमला|हमलावर|हथियार|बंदूक|चाकू|घुसपैठ|घुसपैठिया|धमकी|लूट|मारपीट|हिंसा|गोलीबारी|गोली चली|अटैक'
+        ),
         severity: 'Critical',
         resourceType: 'Police',
         hazardCategory: 'Security_Threat',
@@ -164,7 +207,10 @@ const TRIAGE_RULES: TriageRule[] = [
         ],
     },
     {
-        pattern: /\b(fracture|broken|sprain|cut|fall|dizzy|burn|allergic|fever|pain)\b/i,
+        pattern: buildHazardPattern(
+            'fracture|broken|sprain|cut|fall|dizzy|burn|allergic|fever|pain|gir gay(?:a|i)|gira|giri|fisal gay(?:a|i)|haddi toot|moch|mooch|chot|chakkar|dard|bukhar|allergy|kat gay(?:a|i)|sujan',
+            'गिर गया|गिर गई|गिर|गिरा|गिरी|फिसल|फिसला|फिसली|हड्डी टूट|मोच|चोट|चक्कर|दर्द|बुखार|एलर्जी|कट गया|कट गई|सूजन|फ्रैक्चर'
+        ),
         severity: 'Severe',
         resourceType: 'Hospital',
         hazardCategory: 'Fall_Trauma',
