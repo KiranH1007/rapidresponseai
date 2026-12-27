@@ -56,6 +56,11 @@ import type {
 const OTP_TTL_SECONDS = 300; // 5 minutes
 const MAGIC_LINK_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_OTP_ATTEMPTS = 5;
+const PIN_LOCKOUT_THRESHOLD = 10;
+const PIN_LOCKOUT_MS = 5 * 60 * 1000; // 5-minute per-site cooldown after 10 wrong PINs
+const MAX_LOCKOUT_TRACKED_SITES = 10_000;
+const SSO_STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const MAX_PENDING_SSO_STATES = 1_000;
 
 const signupSchema = z.object({
     orgName: z.string().trim().min(2).max(120),
@@ -132,6 +137,8 @@ export interface AuthRouterOptions {
     ssoProvider?: SsoProviderPort;
     cookieOptions?: CookieSecurityOptions;
     enforceGeofence?: boolean;
+    /** When true, outside-geofence / missing-GPS Shift QR scans warn & flag instead of returning 403. */
+    softGeofence?: boolean;
 }
 
 /**
@@ -158,6 +165,7 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
         piiHashSecret,
         cookieOptions,
         enforceGeofence = true,
+        softGeofence = false,
     } = options;
     const otpProvider = options.otpProvider ?? createConsoleOtpProvider();
     const emailProvider = options.emailProvider ?? createConsoleEmailProvider();
@@ -165,6 +173,22 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
         repo,
         cookieName: cookieOptions?.cookieName,
     });
+
+    // Bounded in-memory per-site failed-PIN tracker to block distributed 4-digit PIN brute force.
+    const failedPinAttempts = new Map<string, { count: number; lockedUntil: number }>();
+    // Bounded single-use SSO CSRF state cache linking /sso/:orgId/start to /sso/callback.
+    const pendingSsoStates = new Map<string, { orgId: string; expiresAt: number }>();
+
+    const pruneExpiredMap = <V>(map: Map<string, V>, maxEntries: number, isExpired: (v: V) => boolean): void => {
+        for (const [key, val] of map) {
+            if (isExpired(val)) map.delete(key);
+        }
+        while (map.size >= maxEntries) {
+            const oldestKey = map.keys().next().value;
+            if (!oldestKey) break;
+            map.delete(oldestKey);
+        }
+    };
 
     // ─── POST /signup — Create Org + Admin User (+ Optional Initial Site) ───
     router.post('/signup', validateRequest(signupSchema), async (req: AuthenticatedRequest, res: Response, next) => {
@@ -666,8 +690,48 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
                     return;
                 }
 
+                const nowMs = Date.now();
+                const lockState = failedPinAttempts.get(site.id);
+                if (lockState && lockState.lockedUntil > nowMs) {
+                    const retryAfterSec = Math.ceil((lockState.lockedUntil - nowMs) / 1000);
+                    res.setHeader('Retry-After', String(retryAfterSec));
+                    res.status(429).json({
+                        error: `Too many failed Shift PIN attempts for this site. Try again in ${retryAfterSec}s.`,
+                        code: 'pin_locked',
+                    });
+                    return;
+                }
+
                 const pinValid = await verifySecret(pin, site.shiftPinHash);
                 if (!pinValid) {
+                    const previous = lockState && lockState.lockedUntil > 0 && lockState.lockedUntil <= nowMs ? 0 : (lockState?.count ?? 0);
+                    const nextCount = previous + 1;
+                    const lockedUntil = nextCount >= PIN_LOCKOUT_THRESHOLD ? nowMs + PIN_LOCKOUT_MS : 0;
+                    if (failedPinAttempts.size >= MAX_LOCKOUT_TRACKED_SITES) {
+                        pruneExpiredMap(failedPinAttempts, MAX_LOCKOUT_TRACKED_SITES, (v) => v.lockedUntil > 0 && v.lockedUntil <= nowMs);
+                    }
+                    failedPinAttempts.set(site.id, { count: nextCount, lockedUntil });
+
+                    if (lockedUntil > 0) {
+                        await recordAuditLog({
+                            repo,
+                            req,
+                            orgId: site.orgId,
+                            actorId: `site:${site.id}`,
+                            actorKind: 'system',
+                            action: 'auth.shift_qr_pin_lockout',
+                            resourceType: 'site',
+                            resourceId: site.id,
+                            piiSecret: piiHashSecret,
+                        });
+                        res.setHeader('Retry-After', String(Math.ceil(PIN_LOCKOUT_MS / 1000)));
+                        res.status(429).json({
+                            error: 'Too many failed Shift PIN attempts. Site PIN verification temporarily locked.',
+                            code: 'pin_locked',
+                        });
+                        return;
+                    }
+
                     res.status(401).json({
                         error: 'Invalid 4-digit Shift PIN',
                         code: 'invalid_pin',
@@ -675,6 +739,9 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
                     return;
                 }
 
+                failedPinAttempts.delete(site.id);
+
+                let outsideGeofence = false;
                 if (enforceGeofence) {
                     const { checkSiteGeofence } = await import('../auth/shiftQr.js');
                     const fence = checkSiteGeofence({
@@ -685,15 +752,19 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
                         userLng: lng,
                     });
                     if (!fence.inside) {
-                        res.status(403).json({
-                            error:
-                                fence.distanceM === null
-                                    ? 'GPS location is required to verify you are on site.'
-                                    : `Location is outside the site geofence (${fence.distanceM}m away, max ${fence.radiusM}m).`,
-                            code: 'outside_geofence',
-                            geofence: fence,
-                        });
-                        return;
+                        if (!softGeofence) {
+                            res.status(403).json({
+                                error:
+                                    fence.distanceM === null
+                                        ? 'GPS location is required to verify you are on site.'
+                                        : `Location is outside the site geofence (${fence.distanceM}m away, max ${fence.radiusM}m).`,
+                                code: 'outside_geofence',
+                                geofence: fence,
+                            });
+                            return;
+                        }
+                        // Allow indoor/basement emergencies through in soft mode, but flag for EHS review.
+                        outsideGeofence = true;
                     }
                 }
 
@@ -715,7 +786,7 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
                     orgId: site.orgId,
                     actorId: issued.actor.actorId,
                     actorKind: 'shift_qr',
-                    action: 'auth.shift_qr_verified',
+                    action: outsideGeofence ? 'auth.shift_qr_verified_offsite' : 'auth.shift_qr_verified',
                     resourceType: 'site',
                     resourceId: site.id,
                     piiSecret: piiHashSecret,
@@ -724,7 +795,8 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
                 res.json({
                     actor: issued.actor,
                     activeSite: toPublicSite(site),
-                } satisfies AuthSessionResponse);
+                    ...(outsideGeofence ? { outsideGeofence: true } : {}),
+                } satisfies AuthSessionResponse & { outsideGeofence?: boolean });
             } catch (error) {
                 next(error);
             }
@@ -792,11 +864,15 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
             res.status(400).json({ error: 'redirectUri query parameter is required' });
             return;
         }
+        const orgId = String(req.params.orgId);
         const state = generateSecureToken(16);
+        const stateKey = hashOpaqueToken(state);
+        pruneExpiredMap(pendingSsoStates, MAX_PENDING_SSO_STATES, (v) => v.expiresAt <= Date.now());
+        pendingSsoStates.set(stateKey, { orgId, expiresAt: Date.now() + SSO_STATE_TTL_MS });
         const authorizationUrl = options.ssoProvider.buildAuthorizationUrl({
             state,
             redirectUri,
-            orgId: String(req.params.orgId),
+            orgId,
         });
         res.json({ authorizationUrl, state, protocol: options.ssoProvider.protocol });
     });
@@ -813,6 +889,24 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
                     return;
                 }
                 const body = req.body as z.infer<typeof ssoCallbackSchema>;
+                const stateKey = hashOpaqueToken(body.state);
+                const savedState = pendingSsoStates.get(stateKey);
+                // Consume state immediately so SSO callbacks are strictly single-use against CSRF replay.
+                pendingSsoStates.delete(stateKey);
+                if (
+                    !savedState ||
+                    savedState.expiresAt <= Date.now() ||
+                    !constantTimeEqualHex(
+                        hashOpaqueToken(savedState.orgId),
+                        hashOpaqueToken(body.orgId)
+                    )
+                ) {
+                    res.status(403).json({
+                        error: 'Invalid or expired SSO state',
+                        code: 'invalid_sso_state',
+                    });
+                    return;
+                }
                 const profile = await options.ssoProvider.handleCallback({
                     code: body.code,
                     samlResponse: body.samlResponse,

@@ -16,10 +16,10 @@
 
 ## 2. Immediate Pre-Pilot Follow-Ups
 
-1. **Runtime Persistence & Triage Hooks:** Wire Drizzle-backed `SopStore` and `WebhookStore` when `DATABASE_URL` is configured, and invoke `enterprise.sopLookup` + `enterprise.webhookDispatcher` inside `POST /api/analyze`.
-2. **Enterprise UI Contract Polish:** Add `orgName` input on `LoginPage` signup, pass `orgId`/`siteId` to magic-link and OTP flows, and add `POST /api/orgs` (or keep org creation strictly inside signup). `EnterpriseShell` is now reachable via the Header **Enterprise** toggle.
-3. **Security Hardening Polish:** Persist and verify SSO `state` across `/start` -> `/callback` (CSRF guard when live IdP is enabled) and add DNS-resolution SSRF checks before webhook `fetch`.
-4. **Live Multimodal Telemetry:** Measure real 15s audio + image token COGS against `< $0.01`/triage budget and confirm DPDP/GDPR retention windows prior to storing real worker media.
+1. **Pilot Shadow Run:** Deploy Compose / Cloud Run stack with `REQUIRE_TRIAGE_AUTH=true`, run `node backend/dist/db/migrate.js`, and complete a 1-plant shadow shift audit.
+2. **Scannable Gate QR Rendering:** Add a local client-side QR SVG renderer in `AdminConsolePage` (`?shiftToken=` auto-fill on `WorkerIntakePage` is already shipped).
+3. **Live Multimodal Telemetry:** Measure real 15s audio + image token COGS against `< $0.01`/triage budget and confirm DPDP/GDPR retention windows prior to storing real worker media.
+4. **Live IdP / Messaging Adapters:** Connect production OIDC/SAML, SMS OTP, and email providers (replacing console dev drivers).
 
 ---
 

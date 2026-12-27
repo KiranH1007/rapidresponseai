@@ -19,6 +19,7 @@ import {
     randomUUID,
     timingSafeEqual,
 } from 'node:crypto';
+import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import type {
@@ -345,6 +346,37 @@ export function validateWebhookTargetUrl(
         normalizedUrl: parsed.toString(),
         targetHost: parsed.host.toLowerCase(),
     };
+}
+
+/**
+ * Resolves a hostname via DNS and verifies every returned IP is public/non-reserved
+ * to defend against DNS rebinding attacks pointing public domains at internal IPs.
+ *
+ * Args:
+ *     rawUrl (string): Validated destination URL.
+ *     resolver (typeof dnsLookup): DNS lookup function (injectable for deterministic tests).
+ *
+ * Raises:
+ *     WebhookValidationError: If any resolved address is private, loopback, or link-local.
+ */
+export async function assertHostnameResolvesPublic(
+    rawUrl: string,
+    resolver: typeof dnsLookup = dnsLookup
+): Promise<void> {
+    const parsed = new URL(rawUrl);
+    const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (!hostname || isIP(hostname) !== 0) {
+        return;
+    }
+    const records = await resolver(hostname, { all: true });
+    for (const record of records) {
+        if (record.family === 4 && isPrivateOrReservedIpv4(record.address)) {
+            throw new WebhookValidationError('Webhook host resolves to a disallowed private IPv4 address');
+        }
+        if (record.family === 6 && isPrivateOrReservedIpv6(record.address)) {
+            throw new WebhookValidationError('Webhook host resolves to a disallowed private IPv6 address');
+        }
+    }
 }
 
 // ─── Channel Payload Formatters ──────────────────────────────────────────────
@@ -831,6 +863,22 @@ export class WebhookService implements WebhookDispatcherPort {
                 attempts: 1,
                 latencyMs: Date.now() - startedAt,
             };
+        }
+
+        if (!this.allowPrivateUrls && this.fetchImpl === globalThis.fetch) {
+            try {
+                await assertHostnameResolvesPublic(targetUrl);
+            } catch (err) {
+                return {
+                    endpointId: endpoint.id,
+                    channel: endpoint.channel,
+                    delivered: false,
+                    statusCode: null,
+                    attempts: 0,
+                    latencyMs: Date.now() - startedAt,
+                    error: err instanceof Error ? err.message : 'DNS SSRF check failed',
+                };
+            }
         }
 
         let lastStatus: number | null = null;

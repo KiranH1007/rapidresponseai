@@ -295,6 +295,7 @@ export const webhookEndpoints = pgTable(
         targetUrlEncrypted: text('target_url_encrypted').notNull(),
         targetHost: text('target_host').notNull(),
         signingSecretHash: text('signing_secret_hash').notNull(),
+        signingSecretEncrypted: text('signing_secret_encrypted'),
         active: boolean('active').notNull().default(true),
         createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     },

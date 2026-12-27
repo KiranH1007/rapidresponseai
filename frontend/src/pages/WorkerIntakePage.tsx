@@ -70,8 +70,12 @@ export const WorkerIntakePage: React.FC<WorkerIntakePageProps> = ({
   const [session, setSession] = useState<AuthSessionResponse | null>(initialSession);
   const [method, setMethod] = useState<IntakeGateMethod>('shift_qr');
 
-  // Shift QR + PIN + Geofence state
-  const [qrToken, setQrToken] = useState(initialQrToken);
+  // Auto-populate signed Shift QR token from gate QR scan URL (?shiftToken=...) when present.
+  const [qrToken, setQrToken] = useState(() => {
+    if (initialQrToken) return initialQrToken;
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('shiftToken') ?? '';
+  });
   const [shiftPin, setShiftPin] = useState('');
   const [coords, setCoords] = useState<Location | null>(null);
   const [locating, setLocating] = useState(false);

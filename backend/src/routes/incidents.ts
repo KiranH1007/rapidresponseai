@@ -27,6 +27,10 @@ import {
 } from '../schemas/validation.js';
 import type { IncidentStatus } from '../types/enterprise.js';
 import type { SeverityLevel } from '../types/triage.js';
+import {
+    applyDeterministicEscalation,
+    applyReportModePolicy,
+} from '../services/triageRules.js';
 
 const INCIDENT_STATUS_ENUM = z.enum(['open', 'dispatched', 'resolved']);
 
@@ -140,22 +144,41 @@ export function createIncidentsRouter(options: IncidentsRouterOptions): Router {
                     return;
                 }
 
+                // Never trust client-supplied severity, SOP, or costUsd: re-run deterministic safety policy server-side.
+                const isConsoleStaff = actor.kind === 'user' && actor.role !== null;
+                const modeAdjusted = applyReportModePolicy({
+                    reportMode: body.reportMode,
+                    analysisPart: {
+                        severity: isConsoleStaff ? body.severity : 'Moderate',
+                        summary: body.summary,
+                        actionList: body.actions,
+                        doNotDo: body.doNotDo,
+                        resourceType: 'Ambulance',
+                        confidence: body.confidence,
+                        hazardCategory: body.hazardCategory,
+                    },
+                });
+                const enforced = applyDeterministicEscalation({
+                    description: body.summary,
+                    analysisPart: modeAdjusted,
+                });
+
                 const created = await repo.createIncident({
                     orgId: actor.orgId,
                     siteId: site.id,
                     reporterType: actor.kind,
                     reporterLabel: actor.displayName ?? actor.email ?? actor.kind,
                     reportMode: body.reportMode,
-                    severity: body.severity,
-                    hazardCategory: body.hazardCategory,
-                    confidence: body.confidence,
-                    sopId: body.sopId ?? null,
-                    sopCode: body.sopCode ?? null,
-                    summary: body.summary,
-                    actions: body.actions,
-                    doNotDo: body.doNotDo,
-                    latencyMs: body.latencyMs ?? null,
-                    costUsd: body.costUsd ?? null,
+                    severity: enforced.severity,
+                    hazardCategory: enforced.hazardCategory ?? body.hazardCategory,
+                    confidence: enforced.confidence ?? body.confidence,
+                    sopId: isConsoleStaff ? (body.sopId ?? null) : null,
+                    sopCode: isConsoleStaff ? (body.sopCode ?? null) : null,
+                    summary: enforced.summary,
+                    actions: enforced.actionList,
+                    doNotDo: enforced.doNotDo,
+                    latencyMs: isConsoleStaff ? (body.latencyMs ?? null) : null,
+                    costUsd: isConsoleStaff ? (body.costUsd ?? null) : null,
                     lat: body.lat ?? null,
                     lng: body.lng ?? null,
                     isFallback: body.isFallback,

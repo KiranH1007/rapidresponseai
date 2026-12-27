@@ -23,6 +23,8 @@ import {
 import {
     createDatabaseClient,
     createDrizzleRepository,
+    createDrizzleSopStore,
+    createDrizzleWebhookStore,
     createInMemoryRepository,
     type EnterpriseRepository,
 } from './db/index.js';
@@ -49,6 +51,8 @@ export interface EnterpriseBootstrapOptions {
     webhookDeliveryMode?: 'http' | 'console';
     cookieOptions?: CookieSecurityOptions;
     enforceGeofence?: boolean;
+    softGeofence?: boolean;
+    requireTriageAuth?: boolean;
     /** Explicit repository injection for deterministic integration tests. */
     repo?: EnterpriseRepository;
 }
@@ -116,6 +120,8 @@ export function createEnterpriseBootstrap(
     const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
 
     let repo: EnterpriseRepository;
+    let sopStore;
+    let webhookStore;
     let persistenceMode: 'postgres' | 'memory' = 'memory';
     let close = async (): Promise<void> => {};
 
@@ -125,6 +131,8 @@ export function createEnterpriseBootstrap(
     } else if (databaseUrl && databaseUrl.trim().length > 0) {
         const dbClient = createDatabaseClient({ connectionString: databaseUrl.trim() });
         repo = createDrizzleRepository(dbClient.db);
+        sopStore = createDrizzleSopStore(dbClient.db);
+        webhookStore = createDrizzleWebhookStore(dbClient.db);
         persistenceMode = 'postgres';
         close = dbClient.close;
         logger?.info({ action: 'enterprise_db_init', mode: 'postgres' }, 'Enterprise PostgreSQL repository initialized');
@@ -161,7 +169,7 @@ export function createEnterpriseBootstrap(
     const ssoProvider = createUnconfiguredSsoProvider();
     const resolveActor = buildActorResolver(repo, cookieName);
 
-    const sopService = createSopService();
+    const sopService = createSopService(sopStore ? { store: sopStore } : undefined);
     const webhookEncryptionKey = resolveRuntimeSecret(
         options.webhookEncryptionKey ?? process.env.WEBHOOK_ENCRYPTION_KEY,
         'WEBHOOK_ENCRYPTION_KEY',
@@ -171,12 +179,16 @@ export function createEnterpriseBootstrap(
     const webhookDeliveryMode = options.webhookDeliveryMode
         ?? (process.env.WEBHOOK_DELIVERY_MODE === 'http' ? 'http' : 'console');
     const webhookService = createWebhookService({
+        store: webhookStore,
         encryptionKey: webhookEncryptionKey,
         deliveryMode: webhookDeliveryMode,
         timeoutMs: Number(process.env.WEBHOOK_TIMEOUT_MS || 5000),
         allowPrivateUrls: process.env.WEBHOOK_ALLOW_PRIVATE_URLS === 'true',
         logger,
     });
+
+    const requireTriageAuth = options.requireTriageAuth ?? process.env.REQUIRE_TRIAGE_AUTH === 'true';
+    const softGeofence = options.softGeofence ?? process.env.SOFT_GEOFENCE === 'true';
 
     const hooks: EnterpriseAppHooks = {
         routes: {
@@ -189,6 +201,7 @@ export function createEnterpriseBootstrap(
                 ssoProvider,
                 cookieOptions,
                 enforceGeofence: options.enforceGeofence ?? true,
+                softGeofence,
             }),
             orgs: createOrgsRouter({ repo, piiHashSecret, cookieName }),
             sites: createSitesRouter({ repo, shiftQrSecret, piiHashSecret, cookieName }),
@@ -201,6 +214,8 @@ export function createEnterpriseBootstrap(
         },
         sopLookup: sopService,
         webhookDispatcher: webhookService,
+        resolveActor,
+        requireTriageAuth,
     };
 
     return { hooks, persistenceMode, repo, close };

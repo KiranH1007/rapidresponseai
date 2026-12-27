@@ -355,7 +355,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                 </div>
                 <div>
                   <label htmlFor="setup-shift-pin" className="block text-xs font-semibold text-slate-300 mb-1">
-                    4-Digit Shift PIN
+                    Initial 4-Digit Shift PIN (rotate anytime)
                   </label>
                   <input
                     id="setup-shift-pin"

@@ -119,11 +119,17 @@ export interface UserWithMembership {
 export interface EnterpriseApiClient {
   getSession(): Promise<AuthSessionResponse>;
   login(email: string, password: string): Promise<AuthSessionResponse>;
-  signup(input: { email: string; password: string; displayName?: string }): Promise<AuthSessionResponse>;
+  signup(input: {
+    email: string;
+    password: string;
+    displayName?: string;
+    orgName?: string;
+    industry?: string;
+  }): Promise<AuthSessionResponse>;
   logout(): Promise<void>;
-  requestMagicLink(email: string): Promise<{ sent: boolean; message?: string }>;
+  requestMagicLink(email: string, orgId?: string): Promise<{ sent: boolean; message?: string }>;
   requestPhoneOtp(phone: string, orgId?: string, siteId?: string): Promise<{ sent: boolean; message?: string }>;
-  verifyPhoneOtp(phone: string, code: string, siteId?: string): Promise<AuthSessionResponse>;
+  verifyPhoneOtp(phone: string, code: string, siteId?: string, orgId?: string): Promise<AuthSessionResponse>;
   verifyShiftQr(input: ShiftQrVerifyInput): Promise<AuthSessionResponse>;
 
   createOrganization(input: CreateOrgInput): Promise<OrganizationRecord>;
@@ -175,20 +181,20 @@ export const enterpriseApi: EnterpriseApiClient = {
       body: input,
     }),
   logout: () => apiRequest<void>('/api/auth/logout', { method: 'POST' }),
-  requestMagicLink: (email) =>
+  requestMagicLink: (email, orgId) =>
     apiRequest<{ sent: boolean; message?: string }>('/api/auth/magic-link/request', {
       method: 'POST',
-      body: { email },
+      body: { email, ...(orgId ? { orgId } : {}) },
     }),
   requestPhoneOtp: (phone, orgId, siteId) =>
     apiRequest<{ sent: boolean; message?: string }>('/api/auth/otp/request', {
       method: 'POST',
       body: { phone, orgId, siteId },
     }),
-  verifyPhoneOtp: (phone, code, siteId) =>
+  verifyPhoneOtp: (phone, code, siteId, orgId) =>
     apiRequest<AuthSessionResponse>('/api/auth/otp/verify', {
       method: 'POST',
-      body: { phone, code, siteId },
+      body: { phone, code, siteId, ...(orgId ? { orgId } : {}) },
     }),
   verifyShiftQr: (input) =>
     apiRequest<AuthSessionResponse>('/api/auth/shift-qr/verify', {
