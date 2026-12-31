@@ -6,6 +6,7 @@
  * dependency so immediate life-safety always overrides session lockouts.
  */
 import React from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
 import { SirenIcon } from './icons/SirenIcon';
 
 export interface LifeSafetyBannerProps {
@@ -38,6 +39,7 @@ export const LifeSafetyBanner: React.FC<LifeSafetyBannerProps> = ({
   compact = false,
   showOfflineNote = true,
 }) => {
+  const { t } = useLanguage();
   return (
     <div
       role="region"
@@ -51,11 +53,11 @@ export const LifeSafetyBanner: React.FC<LifeSafetyBannerProps> = ({
           <SirenIcon className="h-4 w-4 text-red-300 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <span className="text-xs font-bold uppercase tracking-wide text-red-200">
-              Immediate Danger? Call Dispatch Now
+              {t.safety.heading}
             </span>
             {showOfflineNote && (
               <p className="text-[11px] text-red-200/80">
-                Works offline even if logged out or server is unreachable.
+                {t.safety.offlineNote}
               </p>
             )}
           </div>

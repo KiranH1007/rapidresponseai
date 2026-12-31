@@ -33,13 +33,14 @@ describe('EmergencyForm (B2B Voice-First EHS Intake)', () => {
     );
   });
 
-  it('switches to Report a Hazard mode and selects Hinglish voice language', async () => {
+  it('switches to Report a Hazard mode and selects Hindi voice language (no Hinglish UI button)', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     render(<EmergencyForm onSubmit={onSubmit} />);
 
+    expect(screen.queryByRole('button', { name: /hinglish/i })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /report a hazard/i }));
-    await user.click(screen.getByRole('button', { name: /hinglish \(mix\)/i }));
+    await user.click(screen.getByRole('button', { name: /हिन्दी \(hindi\)/i }));
     await user.click(screen.getByRole('button', { name: /electrical \/ arc/i }));
     await user.click(screen.getByRole('button', { name: /use plant b gps/i }));
     await user.click(screen.getByRole('button', { name: /send hazard report/i }));
@@ -48,7 +49,7 @@ describe('EmergencyForm (B2B Voice-First EHS Intake)', () => {
       expect.stringContaining('High-voltage'),
       null,
       { latitude: 12.9716, longitude: 77.5946 },
-      expect.objectContaining({ language: 'hinglish', reportMode: 'near_miss' })
+      expect.objectContaining({ language: 'hi-IN', reportMode: 'near_miss' })
     );
   });
 

@@ -7,6 +7,7 @@
  * upload, and GPS / Plant B preset / manual coordinates.
  */
 import React, { useState, useCallback, ChangeEvent, useRef, useEffect } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
 import type { AudioPayload, Location, ReportMode, VoiceLanguage } from '../types';
 import { audioBlobToPayload } from '../services/geminiService';
 import { BoltIcon } from './icons/BoltIcon';
@@ -102,10 +103,9 @@ export const EHS_HAZARD_CARDS: HazardPreset[] = [
   },
 ];
 
-const VOICE_LANGUAGES: Array<{ id: VoiceLanguage; label: string; speechLocale: string }> = [
+const VOICE_LANGUAGES: Array<{ id: Extract<VoiceLanguage, 'en-IN' | 'hi-IN'>; label: string; speechLocale: string }> = [
   { id: 'en-IN', label: 'English', speechLocale: 'en-IN' },
   { id: 'hi-IN', label: 'हिन्दी (Hindi)', speechLocale: 'hi-IN' },
-  { id: 'hinglish', label: 'Hinglish (Mix)', speechLocale: 'en-IN' },
 ];
 
 const PLANT_B_LOCATION: Location = { latitude: 12.9716, longitude: 77.5946 };
@@ -128,8 +128,22 @@ const SpeechRecognitionApi =
  *     React.ReactElement: Accessible, above-the-fold field safety intake form.
  */
 export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
+  const { lang, t } = useLanguage();
   const [reportMode, setReportMode] = useState<ReportMode>('emergency');
-  const [voiceLang, setVoiceLang] = useState<VoiceLanguage>('en-IN');
+  const [voiceLang, setVoiceLang] = useState<VoiceLanguage>(lang === 'hi' ? 'hi-IN' : 'en-IN');
+
+  // Keep default voice dictation language aligned when user switches the site language toggle.
+  useEffect(() => {
+    setVoiceLang(lang === 'hi' ? 'hi-IN' : 'en-IN');
+  }, [lang]);
+
+  const hazardCopyById: Record<string, { label: string; hint: string; template: string }> = {
+    'ehs-chemical': t.form.hazards.chemical,
+    'ehs-electrical': t.form.hazards.electrical,
+    'ehs-machinery': t.form.hazards.machinery,
+    'ehs-fire': t.form.hazards.fire,
+    'ehs-medical': t.form.hazards.medical,
+  };
   const [description, setDescription] = useState<string>('');
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
 
@@ -192,7 +206,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
 
   const startAudioRecording = async () => {
     if (!hasMediaRecorder) {
-      setVoiceError('Audio recording is unavailable in this browser. Please type or use a hazard card.');
+      setVoiceError(t.form.audioUnavailable);
       return;
     }
     setVoiceError(null);
@@ -237,7 +251,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
         stopAudioRecording();
       }, MAX_AUDIO_RECORDING_SECONDS * 1000);
     } catch {
-      setVoiceError('Microphone permission denied. Use a hazard card or type the incident.');
+      setVoiceError(t.form.micDenied);
       setIsRecordingAudio(false);
     }
   };
@@ -245,9 +259,8 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
   const toggleVoiceCapture = () => {
     setVoiceError(null);
 
-    // Use MediaRecorder for code-mixed Hinglish or whenever Web Speech API is unavailable.
-    const preferAudioClip = voiceLang === 'hinglish' || !hasWebSpeech;
-    if (preferAudioClip) {
+    // Fall back to MediaRecorder whenever Web Speech API is unavailable in the browser.
+    if (!hasWebSpeech) {
       if (isRecordingAudio) {
         stopAudioRecording();
       } else {
@@ -279,7 +292,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
     };
     rec.onerror = () => {
       setIsListening(false);
-      setVoiceError('Live dictation stopped. You can record a 15s audio clip or type below.');
+      setVoiceError(t.form.dictationStopped);
     };
     rec.onend = () => {
       setIsListening(false);
@@ -298,11 +311,11 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
     setImageError(null);
     const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!validTypes.includes(file.type)) {
-      setImageError('Please upload a JPEG, PNG, or WebP image.');
+      setImageError(t.form.photoTypeError);
       return;
     }
     if (file.size > 50 * 1024 * 1024) {
-      setImageError('Image must be under 50 MB.');
+      setImageError(t.form.photoSizeError);
       return;
     }
     setImage(file);
@@ -338,7 +351,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
 
   const getLocation = useCallback(() => {
     if (!navigator.geolocation) {
-      setLocationError('Geolocation is not supported in this browser.');
+      setLocationError(t.form.geoNotSupported);
       setShowManualLocation(true);
       return;
     }
@@ -371,7 +384,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
     const lat = parseFloat(manualLat);
     const lng = parseFloat(manualLng);
     if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      setLocationError('Please enter valid coordinates (Lat: -90 to 90, Lng: -180 to 180)');
+      setLocationError(t.form.invalidCoords);
       return;
     }
     setLocation({ latitude: lat, longitude: lng });
@@ -392,19 +405,18 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
     });
   };
 
-  const voiceModeLabel =
-    voiceLang === 'hinglish' || !hasWebSpeech
-      ? '15s Voice Clip · Auto-Translated'
-      : 'Live Voice Dictation · Ready';
+  const voiceModeLabel = !hasWebSpeech
+    ? t.form.voiceClipReady
+    : t.form.voiceLiveReady;
 
   return (
     <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
       {/* Top Bar: Simple Worker Mode Switch (Emergency Now vs Unsafe Spot / Hazard) */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-700/80 pb-3">
         <div>
-          <h2 className="text-lg sm:text-xl font-bold text-white">Report an Incident</h2>
+          <h2 className="text-lg sm:text-xl font-bold text-white">{t.form.title}</h2>
           <p className="text-xs text-slate-400">
-            Speak in English, Hindi, or Hinglish — or tap what happened below.
+            {t.form.subtitle}
           </p>
         </div>
         <div
@@ -422,7 +434,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            Emergency Now
+            {t.form.emergencyNow}
           </button>
           <button
             type="button"
@@ -434,7 +446,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            Report a Hazard
+            {t.form.reportHazard}
           </button>
         </div>
       </div>
@@ -443,19 +455,19 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
       <div className="rounded-xl bg-slate-900/70 border border-slate-700 p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Voice language">
-            {VOICE_LANGUAGES.map((lang) => (
+            {VOICE_LANGUAGES.map((vLang) => (
               <button
-                key={lang.id}
+                key={vLang.id}
                 type="button"
-                aria-pressed={voiceLang === lang.id}
-                onClick={() => setVoiceLang(lang.id)}
+                aria-pressed={voiceLang === vLang.id}
+                onClick={() => setVoiceLang(vLang.id)}
                 className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                  voiceLang === lang.id
+                  voiceLang === vLang.id
                     ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200'
                     : 'bg-slate-800 border-slate-600 text-slate-300 hover:border-slate-500'
                 }`}
               >
-                {lang.label}
+                {vLang.label}
               </button>
             ))}
           </div>
@@ -476,29 +488,29 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
             <MicrophoneIcon className="h-6 w-6" />
             <span>
               {isRecordingAudio
-                ? `Stop Recording (${recordingSeconds}s / ${MAX_AUDIO_RECORDING_SECONDS}s)`
+                ? t.form.stopRecording(recordingSeconds, MAX_AUDIO_RECORDING_SECONDS)
                 : isListening
-                ? 'Listening — Tap to Stop'
-                : voiceLang === 'hinglish' || !hasWebSpeech
-                ? 'Record Voice Clip (15s)'
-                : 'Tap to Speak Incident'}
+                ? t.form.listeningStop
+                : !hasWebSpeech
+                ? t.form.recordClip15s
+                : t.form.tapToSpeak}
             </span>
           </button>
 
-          {hasMediaRecorder && hasWebSpeech && voiceLang !== 'hinglish' && (
+          {hasMediaRecorder && hasWebSpeech && (
             <button
               type="button"
               onClick={() => (isRecordingAudio ? stopAudioRecording() : void startAudioRecording())}
               className="min-h-[46px] px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition-colors"
             >
-              {isRecordingAudio ? 'Stop Audio' : 'Record 15s Audio'}
+              {isRecordingAudio ? t.form.stopAudio : t.form.record15sAudio}
             </button>
           )}
         </div>
 
         {audioDurationLabel && (
           <div className="flex items-center justify-between rounded-md bg-emerald-500/10 border border-emerald-500/40 px-3 py-1.5 text-xs text-emerald-200">
-            <span>Voice audio attached ({audioDurationLabel}) — ready to analyze</span>
+            <span>{t.form.audioAttached(audioDurationLabel)}</span>
             <button
               type="button"
               onClick={() => {
@@ -507,7 +519,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
               }}
               className="text-emerald-300 hover:text-white underline ml-2"
             >
-              Remove
+              {t.form.remove}
             </button>
           </div>
         )}
@@ -522,17 +534,23 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
       {/* 5 Icon-Coded EHS Hazard Presets */}
       <div>
         <span className="block text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">
-          What happened? (Tap 1)
+          {t.form.whatHappened}
         </span>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {EHS_HAZARD_CARDS.map((preset) => {
             const isSelected = selectedPresetId === preset.id;
+            const localized = hazardCopyById[preset.id];
             return (
               <button
                 key={preset.id}
                 type="button"
                 aria-pressed={isSelected}
-                onClick={() => handleSelectPreset(preset)}
+                onClick={() =>
+                  handleSelectPreset({
+                    ...preset,
+                    template: localized?.template ?? preset.template,
+                  })
+                }
                 className={`min-h-[76px] px-3 py-2.5 rounded-lg border text-left transition-colors flex flex-col justify-between gap-1.5 ${
                   isSelected
                     ? 'bg-cyan-600/25 border-cyan-400 text-white'
@@ -544,9 +562,9 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
                 </div>
                 <div>
                   <div className="font-semibold text-xs sm:text-sm text-slate-100 leading-tight">
-                    {preset.label}
+                    {localized?.label ?? preset.label}
                   </div>
-                  <span className="text-[11px] text-slate-400 block mt-0.5">{preset.hint}</span>
+                  <span className="text-[11px] text-slate-400 block mt-0.5">{localized?.hint ?? preset.hint}</span>
                 </div>
               </button>
             );
@@ -557,13 +575,13 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
       {/* Compact Incident Description */}
       <div>
         <label htmlFor="description" className="block text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1.5">
-          Describe What Happened {audioPayload ? '(optional — voice recorded)' : ''}
+          {t.form.describeLabel} {audioPayload ? t.form.describeOptional : ''}
         </label>
         <textarea
           id="description"
           rows={3}
           className="w-full bg-slate-900/70 border border-slate-600 rounded-lg p-3 text-sm text-slate-100 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-colors"
-          placeholder="Describe location, hazard, injuries, or number of workers affected..."
+          placeholder={t.form.describePlaceholder}
           value={description}
           onChange={(e) => {
             setDescription(e.target.value);
@@ -573,7 +591,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
         />
         {description.length > 0 && trimmedLength < 10 && !audioPayload && (
           <p className="mt-1 text-xs text-amber-400" role="alert">
-            Please enter at least 10 characters ({10 - trimmedLength} more needed).
+            {t.form.minCharsError(10 - trimmedLength)}
           </p>
         )}
       </div>
@@ -601,7 +619,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
                   htmlFor="file-upload"
                   className="cursor-pointer text-xs sm:text-sm font-medium text-cyan-300 hover:text-cyan-200 block"
                 >
-                  <span>{image ? image.name : 'Attach scene photo (optional)'}</span>
+                  <span>{image ? image.name : t.form.attachPhoto}</span>
                   <input
                     id="file-upload"
                     name="file-upload"
@@ -611,7 +629,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
                     onChange={handleImageChange}
                   />
                 </label>
-                <p className="text-[11px] text-slate-400">Drag &amp; drop JPEG, PNG, WebP (max 50MB)</p>
+                <p className="text-[11px] text-slate-400">{t.form.photoHint}</p>
               </div>
             </div>
             {image && (
@@ -624,7 +642,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
                 }}
                 className="text-xs text-red-400 hover:text-red-300 shrink-0"
               >
-                Remove
+                {t.form.remove}
               </button>
             )}
           </div>
@@ -645,31 +663,31 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
               className="min-h-[38px] flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-700 hover:bg-slate-600 text-xs font-medium text-slate-100 disabled:opacity-50"
             >
               <MapPinIcon className="h-5 w-5 text-cyan-300" />
-              <span>{isLocating ? 'Locating...' : 'Live GPS'}</span>
+              <span>{isLocating ? t.form.locating : t.form.liveGps}</span>
             </button>
             <button
               type="button"
               onClick={handleUsePlantLocation}
               className="min-h-[38px] flex-1 px-3 py-1.5 rounded-md bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/50 text-xs font-medium text-cyan-200"
             >
-              Use Plant B GPS
+              {t.form.usePlantB}
             </button>
             <button
               type="button"
               onClick={() => setShowManualLocation((prev) => !prev)}
               className="min-h-[38px] px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs text-slate-300"
             >
-              Manual
+              {t.form.manual}
             </button>
           </div>
           {location && (
             <p className="text-xs text-emerald-300">
-              Location Acquired: {location.latitude.toFixed(4)}, {location.longitude.toFixed(4)}
+              {t.form.locationAcquired(location.latitude.toFixed(4), location.longitude.toFixed(4))}
             </p>
           )}
           {locationError && (
             <p className="text-xs text-red-400" role="alert">
-              Location Error: {locationError}
+              {t.form.locationErrorPrefix} {locationError}
             </p>
           )}
         </div>
@@ -678,11 +696,11 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
       {/* Manual Coordinate Entry Fallback */}
       {showManualLocation && (
         <div className="p-3 bg-slate-900/60 rounded-lg border border-slate-600 space-y-2.5">
-          <p className="text-xs text-amber-300">Enter site coordinates manually:</p>
+          <p className="text-xs text-amber-300">{t.form.manualHint}</p>
           <div className="flex gap-3">
             <div className="flex-1">
               <label htmlFor="manual-lat" className="block text-xs text-slate-400 mb-1">
-                Latitude
+                {t.form.latitude}
               </label>
               <input
                 id="manual-lat"
@@ -696,7 +714,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
             </div>
             <div className="flex-1">
               <label htmlFor="manual-lng" className="block text-xs text-slate-400 mb-1">
-                Longitude
+                {t.form.longitude}
               </label>
               <input
                 id="manual-lng"
@@ -714,7 +732,7 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
             onClick={handleManualLocationSubmit}
             className="w-full px-4 py-2 text-xs sm:text-sm font-medium rounded-md text-white bg-cyan-600 hover:bg-cyan-700 transition-colors"
           >
-            Set Location Manually
+            {t.form.setLocationManually}
           </button>
         </div>
       )}
@@ -726,11 +744,11 @@ export const EmergencyForm: React.FC<EmergencyFormProps> = ({ onSubmit }) => {
           disabled={!canSubmit}
           className="min-h-[48px] w-full flex justify-center items-center py-3 px-4 rounded-lg shadow-sm text-base font-semibold text-white bg-cyan-600 hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-cyan-500 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
         >
-          {reportMode === 'near_miss' ? 'Send Hazard Report' : 'Get Help Now'}
+          {reportMode === 'near_miss' ? t.form.sendHazardReport : t.form.getHelpNow}
         </button>
         {!location && (
           <p className="text-center text-xs text-amber-300 mt-1.5">
-            Tap &quot;Use Plant B GPS&quot; or &quot;Live GPS&quot; so responders know where you are.
+            {t.form.locationRequiredHint}
           </p>
         )}
       </div>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
 import type { AnalysisResult, ChatMessage, ConfidenceLevel, Location } from '../types';
 import { AlertTriangleIcon } from './icons/AlertTriangleIcon';
 import { ClipboardCheckIcon } from './icons/ClipboardCheckIcon';
@@ -73,6 +74,7 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
   onSendMessage,
   isChatLoading,
 }) => {
+  const { t } = useLanguage();
   const severityClass = severityStyles[result.severity] || 'bg-gray-500/20 text-gray-300';
   const [isCopied, setIsCopied] = useState(false);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
@@ -208,7 +210,7 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
                 className="flex items-center gap-1.5 px-2.5 py-1 text-xs bg-slate-700 hover:bg-slate-600 rounded-md transition-colors text-slate-300"
               >
                 <CopyIcon className="h-3.5 w-3.5" />
-                {isCopied ? 'Copied!' : 'Copy'}
+                {isCopied ? t.analysis.copied : t.analysis.copy}
               </button>
             </div>
             <p className="bg-slate-700/40 p-3.5 rounded-md text-sm sm:text-base text-slate-200 border border-slate-600/80">{result.summary}</p>
@@ -254,7 +256,7 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
             <div aria-label="What not to do warnings">
               <h3 className="text-base font-semibold text-red-400 mb-1.5 flex items-center">
                 <AlertTriangleIcon className="h-5 w-5 mr-2" />
-                What NOT to Do
+                {t.analysis.whatNotToDo}
               </h3>
               <ul className="list-disc list-inside space-y-1.5 pl-2 text-sm sm:text-base text-red-200 bg-red-950/35 p-3.5 rounded-md border border-red-500/40">
                 {result.doNotDo.map((warning, index) => (
@@ -284,7 +286,7 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
                 className="min-h-[42px] flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700/70 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-medium transition-colors"
               >
                 <ExternalLinkIcon className="h-4 w-4 text-cyan-300" />
-                <span>{shareStatus || 'Share Location & Summary'}</span>
+                <span>{shareStatus || t.analysis.shareLocation}</span>
               </button>
               <button
                 type="button"
@@ -292,7 +294,7 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
                 className="min-h-[42px] flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700/70 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs sm:text-sm font-medium transition-colors"
               >
                 <ClipboardCheckIcon className="h-4 w-4 text-cyan-300" />
-                <span>{exportStatus || 'Export EHS Report'}</span>
+                <span>{exportStatus || t.analysis.exportReport}</span>
               </button>
             </div>
             <p className="text-[11px] text-slate-400">
@@ -346,7 +348,7 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
           onClick={onReset}
           className="px-8 py-3 bg-cyan-600 text-white font-semibold rounded-lg hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-opacity-50 transition-colors"
         >
-          Report Another Incident
+          {t.analysis.reportAnother}
         </button>
       </div>
     </div>
