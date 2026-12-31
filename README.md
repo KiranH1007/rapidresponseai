@@ -119,6 +119,43 @@ Starts `postgres:16-alpine` (localhost-only `127.0.0.1:5432`) and the hardened n
 
 ---
 
+## Deploying to Google Cloud Run (Release-Tag Driven)
+
+To avoid wasting build minutes and Cloud Run revisions on every commit to `main`, deployments are **release-tag driven** via [`.github/workflows/release.yml`](./.github/workflows/release.yml):
+
+| Event | What Runs | Deploys to Cloud? |
+|---|---|---|
+| Push / PR to `main` | CI checks (`typecheck`, tests, build, Docker smoke test) | **No** (saves cost) |
+| Push tag `vX.Y.Z` (e.g. `v1.0.0`) | Release checks + GitHub Release + Cloud Run deploy (when GCP vars are configured) | **Yes** |
+
+### Cost-Optimized Defaults
+- `--min-instances=0` (scales to zero when idle — near \$0 idle cost)
+- `--max-instances=3`, `--cpu=1`, `--memory=512Mi`, `--concurrency=80`, `--timeout=30`, `--cpu-throttling`
+
+### One-Time Google Cloud Setup
+1. Create a managed PostgreSQL database (Neon, Supabase, or Cloud SQL) and run migrations once:
+   ```bash
+   DATABASE_URL="postgresql://..." node backend/dist/db/migrate.js
+   ```
+   *(SQL migrations are bundled inside the Docker image at `/app/backend/dist/db/migrations/`.)*
+2. Store secrets in **Google Cloud Secret Manager**: `GEMINI_API_KEY`, `DATABASE_URL`, `SESSION_SECRET`, `SHIFT_QR_SECRET`, and `WEBHOOK_ENCRYPTION_KEY` (32-byte random hex each).
+3. In **GitHub → Settings → Secrets and variables → Actions**:
+   - **Variables:** `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_CLOUD_RUN_SERVICE`
+   - **Secrets:** `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT` (Workload Identity Federation — no JSON key files)
+4. After deploying the first time, set `CORS_ORIGINS` on Cloud Run to your live HTTPS URL (if serving cross-origin clients).
+
+### How to Ship a New Release (e.g. `v1.0.0`)
+After merging your PR into `main`:
+```bash
+git checkout main
+git pull origin main
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin v1.0.0
+```
+GitHub automatically creates the **v1.0.0 Release** (with generated notes) and deploys the new revision to Cloud Run.
+
+---
+
 ## Engineering & Agent Governance
 
 All contributors and coding agents must follow [`AGENTS.md`](./AGENTS.md):
