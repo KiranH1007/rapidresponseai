@@ -5,12 +5,13 @@
  * binding so integration tests can exercise routes in-process via Supertest.
  */
 
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
-import express, { type Express, type NextFunction, type Response } from 'express';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import {
     apiRateLimiter,
@@ -37,7 +38,7 @@ import {
     resolvePlantSopReference,
     withTimeout,
 } from './services/triageRules.js';
-import type { EnterpriseAppHooks } from './types/enterprise.js';
+import type { AuthenticatedActor, EnterpriseAppHooks } from './types/enterprise.js';
 import type {
     AiUsageMetrics,
     AnalysisResult,
@@ -181,9 +182,38 @@ export function createApp(options: ExtendedCreateAppOptions = {}): Express {
     if (enterpriseRoutes?.sops) app.use('/api/sops', enterpriseRoutes.sops);
     if (enterpriseRoutes?.webhooks) app.use('/api/webhooks', enterpriseRoutes.webhooks);
 
+    // ─── Triage Auth Gate (opt-in via `REQUIRE_TRIAGE_AUTH=true`) ────────────
+    const resolveTriageActor = async (req: Request): Promise<AuthenticatedActor | null> => {
+        if (!enterprise?.resolveActor) return null;
+        try {
+            return await enterprise.resolveActor(req);
+        } catch {
+            return null;
+        }
+    };
+
+    const enforceTriageAuth = async (
+        req: RequestWithCorrelation & { actor?: AuthenticatedActor },
+        res: Response,
+        next: NextFunction
+    ): Promise<void> => {
+        const actor = await resolveTriageActor(req);
+        if (actor) {
+            req.actor = actor;
+        }
+        if (enterprise?.requireTriageAuth && !actor) {
+            res.status(401).json({
+                error: 'Authentication required. Verify shift QR + PIN, phone OTP, or console login.',
+            });
+            return;
+        }
+        next();
+    };
+
     // ─── POST /api/analyze ──────────────────────────────────────────────────
     app.post(
         '/api/analyze',
+        enforceTriageAuth,
         validateRequest(analyzeRequestSchema),
         async (req: RequestWithCorrelation, res: Response, next: NextFunction) => {
             const startTime = Date.now();
@@ -308,7 +338,30 @@ export function createApp(options: ExtendedCreateAppOptions = {}): Express {
                 }
 
                 const latencyMs = Date.now() - startTime;
-                const sopReference = resolvePlantSopReference(analysisPart.hazardCategory);
+                const reqActor = (req as RequestWithCorrelation & { actor?: AuthenticatedActor }).actor ?? null;
+                let sopReference = resolvePlantSopReference(analysisPart.hazardCategory);
+                if (reqActor && enterprise?.sopLookup) {
+                    try {
+                        const tenantSop = await enterprise.sopLookup.resolveForHazard({
+                            orgId: reqActor.orgId,
+                            siteId: reqActor.siteId,
+                            hazardCategory: analysisPart.hazardCategory,
+                        });
+                        if (tenantSop) {
+                            sopReference = {
+                                code: tenantSop.code,
+                                title: tenantSop.title,
+                                directive: tenantSop.directive,
+                            };
+                        }
+                    } catch (sopError) {
+                        logger.warn({
+                            correlationId: req.correlationId,
+                            action: 'tenant_sop_lookup_failed',
+                            err: sopError instanceof Error ? sopError.message : 'Unknown error',
+                        }, 'Tenant SOP lookup failed — falling back to default reference');
+                    }
+                }
                 const finalResult: AnalysisResult = {
                     severity: analysisPart.severity,
                     summary: analysisPart.summary,
@@ -374,6 +427,42 @@ export function createApp(options: ExtendedCreateAppOptions = {}): Express {
                         : {}),
                 }, `Analysis complete in ${latencyMs}ms — Severity: ${finalResult.severity}`);
 
+                // Fire-and-forget tenant webhook dispatch so slow receivers never block emergency triage.
+                if (reqActor && enterprise?.webhookDispatcher) {
+                    const eventType = finalResult.severity === 'Critical' ? 'incident.critical' : 'incident.created';
+                    const targetSiteId = reqActor.siteId ?? 'org-wide';
+                    void enterprise.webhookDispatcher
+                        .dispatchEvent({
+                            orgId: reqActor.orgId,
+                            siteId: targetSiteId,
+                            payload: {
+                                event: eventType,
+                                eventId: randomUUID(),
+                                occurredAt: new Date().toISOString(),
+                                orgId: reqActor.orgId,
+                                siteId: targetSiteId,
+                                incident: {
+                                    id: req.correlationId || randomUUID(),
+                                    severity: finalResult.severity,
+                                    hazardCategory: finalResult.hazardCategory,
+                                    reportMode,
+                                    status: 'open',
+                                    summary: finalResult.summary,
+                                    sopCode: sopReference.code,
+                                    reporterType: reqActor.kind,
+                                    createdAt: new Date().toISOString(),
+                                },
+                            },
+                        })
+                        .catch((webhookError) => {
+                            logger.warn({
+                                correlationId: req.correlationId,
+                                action: 'triage_webhook_dispatch_failed',
+                                err: webhookError instanceof Error ? webhookError.message : 'Unknown error',
+                            }, 'Triage webhook dispatch failed');
+                        });
+                }
+
                 res.json({ analysis: finalResult, initialHistory, aiHistory });
             } catch (error) {
                 next(error);
@@ -384,6 +473,7 @@ export function createApp(options: ExtendedCreateAppOptions = {}): Express {
     // ─── POST /api/chat ─────────────────────────────────────────────────────
     app.post(
         '/api/chat',
+        enforceTriageAuth,
         validateRequest(chatRequestSchema),
         async (req: RequestWithCorrelation, res: Response, next: NextFunction) => {
             const startTime = Date.now();

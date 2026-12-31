@@ -10,7 +10,7 @@ describe('ProjectInfo', () => {
 
     expect(screen.getByRole('heading', { name: /how to use rapid response ai/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '112' })).toHaveAttribute('href', 'tel:112');
-    expect(screen.getByText(/chemical fume alert/i)).toBeInTheDocument();
+    expect(screen.getByText(/strong gas smell in bay #2/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /what not to do/i })).toBeInTheDocument();
     expect(screen.getByText(/export ehs report/i)).toBeInTheDocument();
     expect(screen.getByText(/share location & summary/i)).toBeInTheDocument();

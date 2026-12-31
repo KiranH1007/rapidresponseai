@@ -17,6 +17,10 @@ export interface LoginPageProps {
   onAuthenticated: (session: AuthSessionResponse) => void;
   /** Optional API client override for deterministic testing. */
   api?: EnterpriseApiClient;
+  /** Optional tenant organization ID forwarded to magic-link and phone OTP requests. */
+  orgId?: string;
+  /** Optional site ID forwarded to phone OTP requests. */
+  siteId?: string;
   /** Optional SSO provider name when configured server-side (e.g. "Okta OIDC"). */
   ssoProviderLabel?: string | null;
   /** Optional handler to redirect to configured SSO/OIDC authorization flow. */
@@ -44,6 +48,8 @@ const MODE_LABELS: ReadonlyArray<{ id: AuthMode; label: string }> = [
 export const LoginPage: React.FC<LoginPageProps> = ({
   onAuthenticated,
   api = enterpriseApi,
+  orgId,
+  siteId,
   ssoProviderLabel = null,
   onSsoStart,
   initialMode = 'login',
@@ -52,6 +58,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [orgName, setOrgName] = useState('');
   const [phone, setPhone] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -92,10 +99,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           setError('Use a valid email and a password of at least 10 characters.');
           return;
         }
+        if (orgName.trim().length < 2) {
+          setError('Enter your organization or company name (minimum 2 characters).');
+          return;
+        }
         const session = await api.signup({
           email: email.trim(),
           password,
           displayName: displayName.trim() || undefined,
+          orgName: orgName.trim(),
         });
         onAuthenticated(session);
         return;
@@ -106,7 +118,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           setError('Please enter your work email address.');
           return;
         }
-        const result = await api.requestMagicLink(email.trim());
+        const result = orgId
+          ? await api.requestMagicLink(email.trim(), orgId)
+          : await api.requestMagicLink(email.trim());
         setNotice(
           result.message ||
             'If an account matches that email, a single-use sign-in link has been dispatched.'
@@ -120,7 +134,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             setError('Enter your pre-approved mobile number (e.g. +919876543210).');
             return;
           }
-          const result = await api.requestPhoneOtp(phone.trim());
+          const result =
+            orgId || siteId
+              ? await api.requestPhoneOtp(phone.trim(), orgId, siteId)
+              : await api.requestPhoneOtp(phone.trim());
           setOtpSent(true);
           setNotice(
             result.message || 'Verification code sent to your pre-approved phone number.'
@@ -131,7 +148,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           setError('Enter the numeric verification code sent to your phone.');
           return;
         }
-        const session = await api.verifyPhoneOtp(phone.trim(), otpCode.trim());
+        const session =
+          orgId || siteId
+            ? await api.verifyPhoneOtp(phone.trim(), otpCode.trim(), siteId, orgId)
+            : await api.verifyPhoneOtp(phone.trim(), otpCode.trim());
         onAuthenticated(session);
       }
     } catch (err) {
@@ -153,9 +173,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <ShieldPulseIcon className="h-6 w-6 text-cyan-300" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-white">Enterprise Console Access</h2>
+            <h2 className="text-xl font-bold text-white">Team Sign In</h2>
             <p className="text-xs text-slate-400">
-              HTTP-only cookie sessions with tenant-isolated RBAC
+              Sign in for managers, safety staff, and approved workers
             </p>
           </div>
         </div>
@@ -205,20 +225,37 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
-            <div>
-              <label htmlFor="auth-display-name" className="block text-xs font-semibold text-slate-300 mb-1">
-                Full Name
-              </label>
-              <input
-                id="auth-display-name"
-                type="text"
-                autoComplete="name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Priya Nair"
-                className="w-full rounded-lg border border-slate-600 bg-slate-950/70 px-3 py-2.5 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
-              />
-            </div>
+            <>
+              <div>
+                <label htmlFor="auth-org-name" className="block text-xs font-semibold text-slate-300 mb-1">
+                  Organization / Company Name
+                </label>
+                <input
+                  id="auth-org-name"
+                  type="text"
+                  autoComplete="organization"
+                  required
+                  value={orgName}
+                  onChange={(e) => setOrgName(e.target.value)}
+                  placeholder="Apex Manufacturing"
+                  className="w-full rounded-lg border border-slate-600 bg-slate-950/70 px-3 py-2.5 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                />
+              </div>
+              <div>
+                <label htmlFor="auth-display-name" className="block text-xs font-semibold text-slate-300 mb-1">
+                  Full Name
+                </label>
+                <input
+                  id="auth-display-name"
+                  type="text"
+                  autoComplete="name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Priya Nair"
+                  className="w-full rounded-lg border border-slate-600 bg-slate-950/70 px-3 py-2.5 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                />
+              </div>
+            </>
           )}
 
           {(mode === 'login' || mode === 'signup' || mode === 'magic_link') && (
@@ -251,7 +288,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'signup' ? 'Minimum 8 characters' : 'Enter password'}
+                placeholder={mode === 'signup' ? 'Minimum 10 characters' : 'Enter password'}
                 className="w-full rounded-lg border border-slate-600 bg-slate-950/70 px-3 py-2.5 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
               />
             </div>

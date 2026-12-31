@@ -77,7 +77,7 @@ describe('WorkerIntakePage', () => {
       lat: undefined,
       lng: undefined,
     });
-    expect(await screen.findByText(/verified byod session/i)).toBeInTheDocument();
+    expect(await screen.findByText(/checked in/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /get help now/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /call emergency services 911/i })).toHaveAttribute(
       'href',

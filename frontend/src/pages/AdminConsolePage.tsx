@@ -56,12 +56,12 @@ export interface AdminConsolePageProps {
 }
 
 const ADMIN_TABS: ReadonlyArray<{ id: AdminTabId; label: string }> = [
-  { id: 'users', label: 'Users & Roles' },
-  { id: 'allowlist', label: 'Worker Phone Allowlist' },
+  { id: 'users', label: 'Team & Roles' },
+  { id: 'allowlist', label: 'Approved Phones' },
   { id: 'shift_qr', label: 'Shift QR & PIN' },
-  { id: 'kiosks', label: 'Shared Bay Kiosks' },
-  { id: 'sops', label: 'Tenant SOPs' },
-  { id: 'webhooks', label: 'Outbound Webhooks' },
+  { id: 'kiosks', label: 'Wall Tablets' },
+  { id: 'sops', label: 'Safety Guides' },
+  { id: 'webhooks', label: 'Alerts' },
 ];
 
 const ROLE_OPTIONS: ReadonlyArray<{ id: MemberRole; label: string }> = [
@@ -536,9 +536,9 @@ export const AdminConsolePage: React.FC<AdminConsolePageProps> = ({
       {activeTab === 'allowlist' && (
         <div className="space-y-4">
           <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-4 py-3 text-xs text-emerald-200">
-            <strong>Pre-Approved BYOD Phone OTP Allowlist:</strong> Authorize frontline workers and
-            contractors on their own phones ($0 hardware). Revoking a row invalidates access
-            immediately on contractor exit.
+            <strong>Approved Phones:</strong> Add workers and contractors who can sign in on their
+            own phones with a text code ($0 extra hardware). Removing a number stops their access
+            right away.
           </div>
 
           <form
@@ -632,9 +632,9 @@ export const AdminConsolePage: React.FC<AdminConsolePageProps> = ({
       {activeTab === 'shift_qr' && (
         <div className="space-y-4">
           <div className="rounded-lg border border-cyan-500/40 bg-cyan-950/30 px-4 py-3 text-xs text-cyan-100">
-            <strong>Primary $0 Hardware BYOD Access:</strong> Print or display this HMAC-signed
-            rotating Shift QR at the plant gate. Workers scan with their own phone and enter the
-            4-digit Shift PIN inside the GPS geofence. Static unauthenticated QRs are rejected.
+            <strong>Free Phone Access ($0 extra hardware):</strong> Print or display this rotating
+            Shift QR code at the plant gate. Workers scan it on their own phones and enter the
+            4-digit Shift PIN. Old or forwarded codes are blocked automatically.
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-end gap-3 rounded-xl border border-slate-700 bg-slate-900/50 p-4">

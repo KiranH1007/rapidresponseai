@@ -158,9 +158,9 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
 
       <div className="rounded-xl border border-slate-700 bg-slate-900/70 p-5 sm:p-6 space-y-5">
         <div className="border-b border-slate-800 pb-4">
-          <h2 className="text-xl font-bold text-white">Company &amp; Site Setup Wizard</h2>
+          <h2 className="text-xl font-bold text-white">Set Up Your Company &amp; Plant</h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Configure your tenant boundary, geofenced plant perimeter, and BYOD 4-digit Shift PIN.
+            Add your company, plant location, and first 4-digit Shift PIN.
           </p>
           <ol className="flex items-center gap-2 mt-4" aria-label="Setup progress">
             {[
@@ -355,7 +355,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                 </div>
                 <div>
                   <label htmlFor="setup-shift-pin" className="block text-xs font-semibold text-slate-300 mb-1">
-                    4-Digit Shift PIN
+                    Initial 4-Digit Shift PIN (rotate anytime)
                   </label>
                   <input
                     id="setup-shift-pin"

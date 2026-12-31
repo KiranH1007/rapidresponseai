@@ -88,6 +88,10 @@ services:
       SHIFT_QR_SECRET: ${SHIFT_QR_SECRET:-}
       # Default false for local HTTP Compose; set true behind HTTPS/Cloud Run edge.
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Protect Gemini budget by requiring Shift QR/PIN, OTP, or console session on /api/analyze & /api/chat.
+      REQUIRE_TRIAGE_AUTH: ${REQUIRE_TRIAGE_AUTH:-true}
+      # Set true for indoor/basement plants where GPS locks frequently fail (flags off-site scans instead of 403).
+      SOFT_GEOFENCE: ${SOFT_GEOFENCE:-false}
       OTP_PROVIDER: console
       EMAIL_PROVIDER: console
       SSO_PROVIDER: ${SSO_PROVIDER:-none}

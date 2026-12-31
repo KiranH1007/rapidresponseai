@@ -46,9 +46,9 @@ export interface EnterpriseShellProps {
 }
 
 const NAV_ITEMS: ReadonlyArray<{ id: EnterpriseView; label: string }> = [
-  { id: 'intake', label: 'Worker Intake' },
-  { id: 'console', label: 'EHS Control Room' },
-  { id: 'admin', label: 'Admin Console' },
+  { id: 'intake', label: 'Worker Check-In' },
+  { id: 'console', label: 'Control Room' },
+  { id: 'admin', label: 'Admin' },
   { id: 'setup', label: 'Site Setup' },
   { id: 'login', label: 'Sign In' },
 ];

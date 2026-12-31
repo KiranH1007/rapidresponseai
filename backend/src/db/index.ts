@@ -13,6 +13,8 @@ export {
     type EnterpriseDatabase,
 } from './client.js';
 export { createDrizzleRepository } from './drizzleRepository.js';
+export { createDrizzleSopStore } from './drizzleSopStore.js';
+export { createDrizzleWebhookStore } from './drizzleWebhookStore.js';
 export { createInMemoryRepository } from './inMemoryRepository.js';
 export {
     toPublicAllowlist,

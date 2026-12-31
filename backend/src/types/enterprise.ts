@@ -6,7 +6,7 @@
  * module can import strict contracts without introducing circular imports.
  */
 
-import type { Router } from 'express';
+import type { Request, Router } from 'express';
 import type {
     AnalysisResult,
     ConfidenceLevel,
@@ -356,4 +356,8 @@ export interface EnterpriseAppHooks {
     routes?: EnterpriseRouteMounts;
     sopLookup?: SopLookupPort;
     webhookDispatcher?: WebhookDispatcherPort;
+    /** Optional actor resolver shared with `/api/analyze` and `/api/chat`. */
+    resolveActor?: (req: Request) => AuthenticatedActor | null | Promise<AuthenticatedActor | null>;
+    /** When true, `/api/analyze` and `/api/chat` require a valid session (401 before calling LLM). */
+    requireTriageAuth?: boolean;
 }

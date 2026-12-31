@@ -72,6 +72,8 @@ Schema defined in [`backend/src/db/schema.ts`](../backend/src/db/schema.ts) and 
 
 ### Workspace & Container Status
 - **`backend/`**: Strict TypeScript (`backend/src/` -> `backend/dist/`)
-- **`frontend/`**: React 19 + Vite + Tailwind CSS (`frontend/src/` -> `dist/`). Enterprise screens live in `frontend/src/pages/` and are accessible from the **Enterprise** toggle in [`Header.tsx`](../frontend/src/components/Header.tsx) / [`App.tsx`](../frontend/src/App.tsx).
+- **Persistence & Migrations:** [`backend/src/db/migrate.ts`](../backend/src/db/migrate.ts) applies `0000_enterprise_init.sql` and `0001_webhook_secret_encrypted.sql` idempotently. Drizzle stores back all enterprise routes — including SOPs (`drizzleSopStore.ts`) and encrypted webhooks (`drizzleWebhookStore.ts`) — whenever `DATABASE_URL` is configured.
+- **Triage Hardening:** Setting `REQUIRE_TRIAGE_AUTH=true` (default in `docker-compose.yml` and `.env.example`) requires a valid session on `POST /api/analyze` and `POST /api/chat`. Authenticated triage calls resolve tenant SOPs and fire non-blocking outbound webhooks.
+- **Frontend (`frontend/`):** React 19 + Vite + Tailwind CSS (`frontend/src/` -> `dist/`). Enterprise screens live in `frontend/src/pages/` and are accessible from the **Enterprise** toggle in [`Header.tsx`](../frontend/src/components/Header.tsx) / [`App.tsx`](../frontend/src/App.tsx).
 - **Container & CI**: Multi-stage Node 20 Alpine `Dockerfile` (`tini`, non-root `USER node`, `HEALTHCHECK`), local `docker-compose.yml` (`postgres:16-alpine` + hardened read-only `app`), and `.github/workflows/ci.yml` (`typecheck`, `test:coverage`, `build`, SQL migration check, Docker non-root smoke test).
 - **`infra/k8s/`**: Empty placeholders — **deferred** until multi-region SLA or enterprise VPC requirements trigger activation ([ADR-003](./ADRs/003-deferred-kubernetes-deployment.md)).

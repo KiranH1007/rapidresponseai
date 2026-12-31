@@ -54,7 +54,7 @@ Every enterprise table carries `org_id` (and `site_id` where site-scoped). Autho
 - **Structured Logging Redaction:** Pino is configured with `censor: '[REDACTED]'` across sensitive HTTP headers and body/nested fields, including:
   - `req.headers.authorization`, `req.headers.cookie`
   - `req.body.image`, `req.body.description`, `req.body.audio`, `req.body.location`
-  - `*.image`, `*.inlineData`, `*.audio`, `*.location`, `*.password`, `*.pin`, `*.otp`, `*.phone`, `*.token`
+  - `*.image`, `*.description`, `*.inlineData`, `*.audio`, `*.location`, `*.password`, `*.pin`, `*.otp`, `*.phone`, `*.token`
 - **Health Check Noise Suppression:** `/api/health` is excluded from request access logs.
 - **Append-Only Audit Trail (`audit_logs`):** Records security-relevant actions with `org_id`, `actor_id`, `actor_kind`, `action`, `resource_type`, `resource_id`, `ip_hash`, and `created_at`. Audit logs store **zero** raw audio, images, free-text incident descriptions, or raw phone numbers (masked phone or salted hash only).
 - **Sanitized Error Responses:** `globalErrorHandler` returns generic error messages plus `correlationId` (`x-request-id`), never exposing stack traces, internal file paths, or upstream SDK errors.
@@ -67,7 +67,8 @@ Every enterprise table carries `org_id` (and `site_id` where site-scoped). Autho
   - `X-RapidResponse-Timestamp: <unix_ts>`
   - `X-RapidResponse-Signature-256: t=<unix_ts>,v1=<hex_hmac>`
 - **Encryption at Rest:** Target webhook URLs are encrypted with **`AES-256-GCM`** using `WEBHOOK_ENCRYPTION_KEY`. Signing secrets are hashed at rest. API projections return only a redacted `targetHost`—never the full URL or signing secret.
-- **SSRF Blocklist:** Outbound deliveries enforce `https:` and reject loopback, link-local, RFC 1918 private ranges, cloud metadata endpoints, and IPv6 loopback (`localhost`, `127.*`, `10.*`, `172.16-31.*`, `192.168.*`, `169.254.*`, `::1`). Only explicit local test setups may override this via `WEBHOOK_ALLOW_PRIVATE_URLS=true` (must stay `false` in production).
+- **SSRF Blocklist & DNS Rebinding Guard:** Outbound deliveries enforce `https:`, `redirect: 'manual'`, and reject loopback, link-local, RFC 1918 private ranges, cloud metadata endpoints, and IPv6 loopback (`localhost`, `127.*`, `10.*`, `172.16-31.*`, `192.168.*`, `169.254.*`, `::1`). Before real HTTP deliveries, `assertHostnameResolvesPublic` resolves DNS and blocks any hostname resolving to disallowed private/metadata IPs. Only explicit local test setups may override this via `WEBHOOK_ALLOW_PRIVATE_URLS=true` (must stay `false` in production).
+- **Triage & Auth Abuse Controls:** `REQUIRE_TRIAGE_AUTH=true` gates `/api/analyze` and `/api/chat` behind session authentication to stop unauthenticated LLM budget drain. `POST /api/incidents` re-runs deterministic safety escalation server-side and strips client-supplied `costUsd`/`sopCode` for worker sessions. Shift QR PIN verification enforces a per-site lockout (`10` wrong PINs → `5m` cooldown + audit log), optional `SOFT_GEOFENCE=true` flags indoor/missing-GPS scans without blocking emergencies, and SSO callbacks consume single-use CSRF `state` tokens.
 - **Bounded Delivery:** Enforces `WEBHOOK_TIMEOUT_MS` (default `5000 ms`) via `AbortController`, with exponential backoff retry up to 3 attempts on `5xx`/network failures and **no retry** on `4xx` responses.
 
 ---

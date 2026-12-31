@@ -120,7 +120,7 @@ export const EhsControlRoom: React.FC<EhsControlRoomProps> = ({
             )}
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-white mt-0.5">
-            EHS Control Room
+            Control Room
           </h2>
         </div>
         <button

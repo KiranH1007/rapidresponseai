@@ -7,6 +7,7 @@
  */
 import React, { useState, useCallback } from 'react';
 import type { Chat } from '@google/genai';
+import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { Header, type WorkspaceTab } from './components/Header';
 import { EmergencyForm, type EmergencySubmitOptions } from './components/EmergencyForm';
 import { AnalysisDisplay } from './components/AnalysisDisplay';
@@ -81,7 +82,8 @@ const SEEDED_SHIFT_INCIDENTS: IncidentRecord[] = [
   },
 ];
 
-const App: React.FC = () => {
+const AppContent: React.FC = () => {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('field');
   const [showHelp, setShowHelp] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -227,9 +229,9 @@ const App: React.FC = () => {
       return (
         <div className="flex flex-col items-center justify-center text-center p-8 flex-grow">
           <div className="animate-spin rounded-full h-14 w-14 border-b-2 border-cyan-400 mb-4" />
-          <h2 className="text-xl font-semibold text-cyan-300">Analyzing Scene &amp; Matching Plant SOP...</h2>
+          <h2 className="text-xl font-semibold text-cyan-300">{t.app.analyzingTitle}</h2>
           <p className="mt-2 text-sm text-slate-400">
-            Running safety classification and deterministic escalation checks.
+            {t.app.analyzingSubtitle}
           </p>
         </div>
       );
@@ -238,14 +240,14 @@ const App: React.FC = () => {
     if (error) {
       return (
         <div className="flex flex-col items-center justify-center text-center p-8 flex-grow">
-          <h2 className="text-xl font-semibold text-red-400">Analysis Failed</h2>
+          <h2 className="text-xl font-semibold text-red-400">{t.app.analysisFailed}</h2>
           <p className="mt-2 text-sm text-slate-300">{error}</p>
           <button
             type="button"
             onClick={handleReset}
             className="mt-6 px-6 py-2 bg-cyan-600 text-white font-semibold rounded-lg hover:bg-cyan-700 transition-colors"
           >
-            Try Again
+            {t.app.tryAgain}
           </button>
         </div>
       );
@@ -272,13 +274,13 @@ const App: React.FC = () => {
     return (
       <div className="min-h-screen bg-slate-950 font-sans text-slate-100">
         <div className="bg-slate-900 border-b border-slate-800 px-4 py-1.5 flex items-center justify-between text-xs text-slate-300">
-          <span>Enterprise Multi-Tenant Mode</span>
+          <span>{t.app.enterpriseBar}</span>
           <button
             type="button"
             onClick={() => setEnterpriseMode(false)}
             className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 hover:text-white transition-colors"
           >
-            Back to Field Kiosk
+            {t.app.backToKiosk}
           </button>
         </div>
         <EnterpriseShell
@@ -311,7 +313,7 @@ const App: React.FC = () => {
               onClick={() => setShowHelp(false)}
               className="absolute top-3 right-3 text-xs px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200"
             >
-              Close
+              {t.app.close}
             </button>
             <ProjectInfo />
           </div>
@@ -332,5 +334,11 @@ const App: React.FC = () => {
     </div>
   );
 };
+
+const App: React.FC = () => (
+  <LanguageProvider>
+    <AppContent />
+  </LanguageProvider>
+);
 
 export default App;
