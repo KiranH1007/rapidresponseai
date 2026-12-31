@@ -49,8 +49,8 @@ describe('App end-to-end B2B EHS flow', () => {
 
     render(<App />);
 
-    // 2-tap submission: EHS hazard card + Plant B GPS -> Submit
-    await user.click(screen.getByRole('button', { name: /chemical \/ gas/i }));
+    // 2-tap submission: hazard card + Plant B GPS -> Submit
+    await user.click(screen.getByRole('button', { name: /gas or chemical/i }));
     await user.click(screen.getByRole('button', { name: /use plant b gps/i }));
     await user.click(screen.getByRole('button', { name: /get help now/i }));
 
@@ -62,9 +62,9 @@ describe('App end-to-end B2B EHS flow', () => {
     await user.click(screen.getByRole('button', { name: /send message/i }));
     expect(await screen.findByText('Dial 112 and alert Plant B EHS desk.')).toBeInTheDocument();
 
-    // Jump straight into EHS Control Room and verify live incident logged
-    await user.click(screen.getByRole('button', { name: /view in ehs control room/i }));
-    expect(screen.getByRole('heading', { name: 'EHS Control Room' })).toBeInTheDocument();
+    // Jump straight into Control Room and verify live incident logged
+    await user.click(screen.getByRole('button', { name: /view in control room/i }));
+    expect(screen.getByRole('heading', { name: 'Control Room' })).toBeInTheDocument();
     expect(screen.getByText('Toxic ammonia spill near Scrubber Bay.')).toBeInTheDocument();
 
     // Open and close help guide modal
@@ -85,11 +85,11 @@ describe('App end-to-end B2B EHS flow', () => {
     );
 
     render(<App />);
-    await user.click(screen.getByRole('button', { name: /fire \/ smoke/i }));
+    await user.click(screen.getByRole('button', { name: /fire or smoke/i }));
     await user.click(screen.getByRole('button', { name: /use plant b gps/i }));
     await user.click(screen.getByRole('button', { name: /get help now/i }));
 
-    expect(await screen.findByText('Analysis Failed')).toBeInTheDocument();
+    expect(await screen.findByText('Could Not Check Report')).toBeInTheDocument();
     expect(screen.getByText('Backend offline')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /try again/i }));

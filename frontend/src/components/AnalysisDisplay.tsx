@@ -231,7 +231,7 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({
                     onClick={onOpenConsole}
                     className="text-xs font-medium text-cyan-200 hover:text-white underline"
                   >
-                    View in EHS Control Room
+                    View in Control Room
                   </button>
                 )}
               </div>

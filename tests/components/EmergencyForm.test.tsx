@@ -11,12 +11,12 @@ describe('EmergencyForm (B2B Voice-First EHS Intake)', () => {
     const onSubmit = vi.fn();
     render(<EmergencyForm onSubmit={onSubmit} />);
 
-    // Tap 1: EHS hazard card
-    const chemCard = screen.getByRole('button', { name: /chemical \/ gas/i });
+    // Tap 1: hazard card
+    const chemCard = screen.getByRole('button', { name: /gas or chemical/i });
     await user.click(chemCard);
     expect(chemCard).toHaveAttribute('aria-pressed', 'true');
     const textarea = screen.getByLabelText(/describe what happened/i) as HTMLTextAreaElement;
-    expect(textarea.value).toMatch(/chemical spill or toxic gas leak/i);
+    expect(textarea.value).toMatch(/gas leak or chemical spill/i);
 
     // Tap 2: Plant B GPS
     await user.click(screen.getByRole('button', { name: /use plant b gps/i }));
@@ -26,7 +26,7 @@ describe('EmergencyForm (B2B Voice-First EHS Intake)', () => {
     await user.click(screen.getByRole('button', { name: /get help now/i }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledWith(
-      expect.stringContaining('Chemical spill'),
+      expect.stringContaining('chemical spill'),
       null,
       { latitude: 12.9716, longitude: 77.5946 },
       expect.objectContaining({ language: 'en-IN', reportMode: 'emergency' })
@@ -41,12 +41,12 @@ describe('EmergencyForm (B2B Voice-First EHS Intake)', () => {
     expect(screen.queryByRole('button', { name: /hinglish/i })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /report a hazard/i }));
     await user.click(screen.getByRole('button', { name: /हिन्दी \(hindi\)/i }));
-    await user.click(screen.getByRole('button', { name: /electrical \/ arc/i }));
+    await user.click(screen.getByRole('button', { name: /electric shock/i }));
     await user.click(screen.getByRole('button', { name: /use plant b gps/i }));
     await user.click(screen.getByRole('button', { name: /send hazard report/i }));
 
     expect(onSubmit).toHaveBeenCalledWith(
-      expect.stringContaining('High-voltage'),
+      expect.stringContaining('Electric shock'),
       null,
       { latitude: 12.9716, longitude: 77.5946 },
       expect.objectContaining({ language: 'hi-IN', reportMode: 'near_miss' })

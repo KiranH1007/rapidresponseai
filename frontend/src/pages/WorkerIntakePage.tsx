@@ -201,7 +201,7 @@ export const WorkerIntakePage: React.FC<WorkerIntakePageProps> = ({
             <div className="flex items-center gap-2">
               <ClipboardCheckIcon className="h-4 w-4 text-emerald-300" />
               <span>
-                Verified BYOD Session ({session.actor.kind === 'shift_qr' ? 'Shift QR + PIN' : 'Allowlisted Phone OTP'})
+                Checked In ({session.actor.kind === 'shift_qr' ? 'Shift QR + PIN' : 'Approved Phone'})
                 {session.activeSite ? ` · ${session.activeSite.name}` : ''}
               </span>
             </div>
@@ -224,9 +224,9 @@ export const WorkerIntakePage: React.FC<WorkerIntakePageProps> = ({
       ) : (
         <div className="max-w-xl mx-auto rounded-xl border border-slate-700 bg-slate-900/70 p-5 sm:p-6 space-y-5">
           <div className="border-b border-slate-800 pb-3">
-            <h2 className="text-xl font-bold text-white">Frontline Worker Intake Gate</h2>
+            <h2 className="text-xl font-bold text-white">Worker Check-In</h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Zero-public-abuse BYOD check ($0 hardware). Verify your shift access before reporting.
+              Confirm you are on shift before sending a report.
             </p>
           </div>
 

@@ -199,7 +199,7 @@ describe('AnalysisDisplay', () => {
 
     expect(screen.getByText(/voice transcript \(hinglish\):/i)).toBeInTheDocument();
     expect(screen.getByTestId('sop-reference')).toHaveTextContent('SOP-CHEM-04');
-    await user.click(screen.getByRole('button', { name: /view in ehs control room/i }));
+    await user.click(screen.getByRole('button', { name: /view in control room/i }));
     expect(onOpenConsole).toHaveBeenCalledTimes(1);
   });
 });

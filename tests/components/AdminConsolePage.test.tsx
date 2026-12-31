@@ -102,19 +102,19 @@ describe('AdminConsolePage', () => {
 
     // Rotate Shift QR tab
     await user.click(screen.getByRole('tab', { name: /shift qr & pin/i }));
-    expect(screen.getByText(/primary \$0 hardware byod access/i)).toBeInTheDocument();
+    expect(screen.getByText(/free phone access \(\$0 extra hardware\)/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /rotate secret & qr/i }));
     expect(api.rotateShiftQr).toHaveBeenCalledWith('site-1', 'Shift A');
     expect(await screen.findByText(/secret v2/i)).toBeInTheDocument();
 
-    // Shared bay kiosks disclaimer
-    await user.click(screen.getByRole('tab', { name: /shared bay kiosks/i }));
+    // Shared wall tablets disclaimer
+    await user.click(screen.getByRole('tab', { name: /wall tablets/i }));
     expect(
       screen.getByText(/optional: 1–2 shared wall tablets for no-phone zones only/i)
     ).toBeInTheDocument();
 
     // Webhooks display host-only + secret protection + test trigger
-    await user.click(screen.getByRole('tab', { name: /outbound webhooks/i }));
+    await user.click(screen.getByRole('tab', { name: /alerts/i }));
     expect(screen.getByText('hooks.slack.com')).toBeInTheDocument();
     expect(screen.getByText(/secret protected/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /send test/i }));

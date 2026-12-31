@@ -53,53 +53,53 @@ const MAX_AUDIO_RECORDING_SECONDS = 15;
 export const EHS_HAZARD_CARDS: HazardPreset[] = [
   {
     id: 'ehs-chemical',
-    label: 'Chemical / Gas',
-    hint: 'Spill, fumes, splash',
+    label: 'Gas or Chemical',
+    hint: 'Leak, smell, spill',
     accentClass: 'border-amber-500/50 text-amber-300',
     iconBgClass: 'bg-amber-500/15',
     icon: <FlaskHazardIcon className="h-6 w-6 text-amber-300 shrink-0" />,
     template:
-      'Chemical spill or toxic gas leak detected on site. Workers nearby may have fume or eye/skin exposure.',
+      'Gas leak or chemical spill detected on site. Nearby workers may smell fumes or have eye/skin exposure.',
   },
   {
     id: 'ehs-electrical',
-    label: 'Electrical / Arc',
-    hint: 'Shock, live wire, panel',
+    label: 'Electric Shock',
+    hint: 'Shock, live wire',
     accentClass: 'border-orange-500/50 text-orange-300',
     iconBgClass: 'bg-orange-500/15',
     icon: <BoltIcon className="h-6 w-6 text-orange-300 shrink-0" />,
     template:
-      'High-voltage electric shock or arc flash incident near equipment. Power may still be live.',
+      'Electric shock or live-wire incident near a panel or machine. Power may still be on.',
   },
   {
     id: 'ehs-machinery',
-    label: 'Machinery / Crush',
-    hint: 'Forklift, conveyor, trap',
+    label: 'Machine Accident',
+    hint: 'Forklift, trapped',
     accentClass: 'border-red-500/50 text-red-300',
     iconBgClass: 'bg-red-500/15',
     icon: <MachineryCrushIcon className="h-6 w-6 text-red-300 shrink-0" />,
     template:
-      'Worker trapped or crushed by industrial machinery or forklift. Emergency stop and urgent rescue needed.',
+      'Worker trapped or hit by a machine or forklift. Emergency stop and urgent help needed.',
   },
   {
     id: 'ehs-fire',
-    label: 'Fire / Smoke',
-    hint: 'Flames, ignition, heat',
+    label: 'Fire or Smoke',
+    hint: 'Flames, heavy smoke',
     accentClass: 'border-rose-500/50 text-rose-300',
     iconBgClass: 'bg-rose-500/15',
     icon: <FlameIcon className="h-6 w-6 text-rose-300 shrink-0" />,
     template:
-      'Active fire or heavy smoke inside plant work zone with personnel potentially nearby.',
+      'Fire or heavy smoke inside the work area with people nearby.',
   },
   {
     id: 'ehs-medical',
-    label: 'Fall / Medical',
-    hint: 'Collapse, cut, fracture',
+    label: 'Injury or Collapse',
+    hint: 'Fall, cut, fainting',
     accentClass: 'border-cyan-500/50 text-cyan-300',
     iconBgClass: 'bg-cyan-500/15',
     icon: <MedicalCrossIcon className="h-6 w-6 text-cyan-300 shrink-0" />,
     template:
-      'Worker collapsed or fell from height with suspected trauma, chest pain, or breathing distress.',
+      'Worker fell or collapsed with possible injury, chest pain, or trouble breathing.',
   },
 ];
 

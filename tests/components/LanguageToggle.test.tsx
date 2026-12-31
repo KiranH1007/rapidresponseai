@@ -25,9 +25,10 @@ describe('EN / Hindi UI Language Toggle', () => {
 
     await user.click(screen.getByRole('button', { name: 'हिन्दी' }));
 
-    expect(screen.getByRole('heading', { name: 'घटना की रिपोर्ट करें' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'घटना रिपोर्ट' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'अभी सहायता पाएं' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'हादसे की रिपोर्ट करें' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'रिपोर्ट करें' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'कंट्रोल रूम' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'अभी मदद पाएं' })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('hi');
 
     await user.click(screen.getByRole('button', { name: 'EN' }));

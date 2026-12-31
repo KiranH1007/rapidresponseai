@@ -173,9 +173,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <ShieldPulseIcon className="h-6 w-6 text-cyan-300" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-white">Enterprise Console Access</h2>
+            <h2 className="text-xl font-bold text-white">Team Sign In</h2>
             <p className="text-xs text-slate-400">
-              HTTP-only cookie sessions with tenant-isolated RBAC
+              Sign in for managers, safety staff, and approved workers
             </p>
           </div>
         </div>
