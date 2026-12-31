@@ -47,10 +47,10 @@ RUN corepack enable && corepack prepare pnpm@9 --activate && \
     pnpm store prune && \
     rm -rf /root/.cache /root/.local/share/pnpm /tmp/*
 
-# Copy built SPA assets and compiled backend owned by the non-root node user.
-# SQL migrations under backend/src/db/migrations/ are executed externally via migration jobs.
+# Copy built SPA assets, compiled backend, and SQL migrations owned by non-root node user.
 COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --from=builder --chown=node:node /app/backend/dist ./backend/dist
+COPY --from=builder --chown=node:node /app/backend/src/db/migrations ./backend/dist/db/migrations
 
 # Secrets (GEMINI_API_KEY, DATABASE_URL, SESSION_SECRET, SHIFT_QR_SECRET, WEBHOOK_ENCRYPTION_KEY)
 # are injected at runtime via Cloud Run / Secret Manager, never baked into image layers.
